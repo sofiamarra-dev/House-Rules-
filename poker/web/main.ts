@@ -1,0 +1,68 @@
+import '@fontsource/rubik-mono-one/latin-400.css';
+import '@fontsource/space-grotesk/latin-500.css';
+import '@fontsource/space-grotesk/latin-700.css';
+import '@fontsource/vt323/latin-400.css';
+import gsap from 'gsap';
+import exampleTape from '../contract/example-front.jsonl?raw';
+import { parseTape, type GameEvent } from './replay/events.ts';
+import { LiveSource, TapePlayer } from './replay/sources.ts';
+import { emptyState, reduce } from './replay/table-state.ts';
+import { TableScene } from './scene/table-scene.ts';
+import { Hud, type Mode } from './ui/hud.ts';
+import { RuleShow } from './ui/rule-show.ts';
+import './ui/style.css';
+
+const query = new URLSearchParams(location.search), stage = document.getElementById('stage')!;
+const fit = () => { const k = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transform = `scale(${k}) translate(-50%,-50%)`; };
+addEventListener('resize', fit); fit();
+// as fontes precisam estar prontas antes de desenhar as cartas no canvas
+await Promise.all(['96px "Rubik Mono One"', '56px VT323', '500 32px "Space Grotesk"'].map(f => document.fonts.load(f)));
+gsap.ticker.lagSmoothing(0);
+
+const scene = new TableScene(document.getElementById('scene') as HTMLCanvasElement), hud = new Hud(stage), show = new RuleShow(stage, scene, hud);
+const tape = parseTape(exampleTape), mode: Mode = { kind: 'replay', paused: false, rewinding: false, connected: false };
+let state = emptyState(), queue: GameEvent[] = [], busy = false, session = 0, player: TapePlayer | null = null, live: LiveSource | null = null;
+
+// eventos entram numa fila: enquanto a regra nova é apresentada, o jogo espera
+const push = (e: GameEvent) => { queue.push(e); void drain(session); };
+async function drain(id: number) {
+  if (busy) return; busy = true;
+  while (queue.length && id === session) {
+    const e = queue.shift()!, next = reduce(state, e);
+    if (e.type === 'rule_announced') {
+      const before = state; state = next;
+      await show.play(e.payload, before.seats.find(s => s.seat === e.payload.target_seat)?.name ?? null, next.rules.length - 1, () => { hud.sync(state); scene.sync(state); });
+      continue;
+    }
+    if (e.type === 'dealer_status' && (e.payload.status === 'timeout' || e.payload.status === 'invalid')) scene.vhs.glitch(.25, 2);
+    state = next; scene.sync(state); hud.sync(state);
+  }
+  if (id === session) busy = false;
+}
+function start(kind: Mode['kind'], at = 0) {
+  session++; busy = false; queue = []; show.cancel(); live?.close(); live = null; player = null;
+  mode.kind = kind; mode.connected = false; state = emptyState(); scene.reset();
+  if (kind === 'replay') { player = new TapePlayer(tape, push); for (const e of player.seek(at)) state = reduce(state, e); }
+  else live = new LiveSource(query.get('ws') ?? 'ws://localhost:8000/ws', push, on => { mode.connected = on; scene.noSignal(!on); });
+  scene.sync(state, true); hud.sync(state, true); if (kind === 'live') scene.noSignal(true);
+}
+function rewind(kind: Mode['kind']) { // rebobinar: 1 s
+  if (mode.rewinding) return; if (mode.paused) pause(); mode.rewinding = true; session++; queue = []; show.cancel(); scene.vhs.glitch(1, 4);
+  gsap.delayedCall(1, () => { mode.rewinding = false; start(kind); });
+}
+function pause() { mode.paused = !mode.paused; gsap.globalTimeline.paused(mode.paused); }
+addEventListener('keydown', e => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'KeyR') rewind(mode.kind === 'live' ? 'replay' : 'live');
+  else if (e.code === 'KeyF') void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+  else if (e.code === 'KeyV') scene.vhs.setLevel((scene.vhs.level + 1) % 4);
+  else if (e.code === 'Space') { e.preventDefault(); if (!mode.rewinding) pause(); }
+});
+
+start(query.get('mode') === 'live' ? 'live' : 'replay', Number(query.get('t')) || 0);
+let last = performance.now();
+requestAnimationFrame(function frame(now) {
+  const dt = Math.min(250, now - last); last = now;
+  if (player && !mode.paused && !mode.rewinding) { player.tick(dt); if (player.done && player.time > tape[tape.length - 1].t + 3000) rewind('replay'); }
+  scene.update(mode.paused ? 0 : now); hud.tick(scene, mode, player?.time ?? 0); scene.render(dt / 1000); requestAnimationFrame(frame);
+});

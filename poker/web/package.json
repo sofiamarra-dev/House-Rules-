@@ -1,0 +1,27 @@
+{
+  "name": "house-rules-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "node --test \"tests/*.test.ts\"",
+    "tape": "node tools/make-tape.ts"
+  },
+  "dependencies": {
+    "@fontsource/rubik-mono-one": "^5.3.1",
+    "@fontsource/space-grotesk": "^5.3.1",
+    "@fontsource/vt323": "^5.3.1",
+    "gsap": "^3.15.1",
+    "postprocessing": "^6.39.6",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

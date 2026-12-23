@@ -1,0 +1,17 @@
+:root{
+  --ink:#12101A; --shell:#241F36; --paper:#EFE9DA; --muted:#B8B2CC;
+  --amber:#FFC247; --magenta:#FF3D81; --cyan:#2EE6D6; --rec:#FF4B3E;
+  --suit-red:#D4164F; --felt-in:#3D3164; --felt-out:#1A1628;
+  --void:#07060B; --screen:#08070C; --wood:#8A4B2A; --wine:#6E1F3C;
+  --metal:#4A4560; --ok:#3CCB5A;
+  --npc-vera:#9B8CFF; --npc-otto:#3CCB5A; --npc-nina:#FF8A3D;
+  --npc-bruno:#EFE9DA; --npc-iris:#5B8CFF;
+  --font-title:'Rubik Mono One',sans-serif;
+  --font-osd:'VT323',monospace;
+  --font-body:'Space Grotesk',sans-serif;
+  --s1:4px; --s2:8px; --s3:16px; --s4:24px; --s5:32px; --s6:48px; --s7:64px;
+  --s8:96px;
+  --radius-panel:24px; --radius-tv:26px; --radius-rule:30px;
+  --shadow:8px 8px 0 rgba(0,0,0,.55);
+  --shadow-rule:20px 24px 0 var(--magenta);
+}
