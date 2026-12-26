@@ -6,13 +6,15 @@ Responda em português. A interface do jogo é em inglês.
 
 ## O que é
 
-Mesa de Texas Hold'em com 5 NPCs e fichas fictícias. Uma IA, o **Dealer**, lê a mesa e muda as regras. É uma demo para telão: roda sozinha, em ciclo, e o público só assiste.
+Mesa de Texas Hold'em com 3 NPCs (Otto, Nina e Iris), um jogador (YOU) e fichas fictícias. Uma IA, o **Dealer**, lê a mesa e muda as regras. É uma demo para telão: roda sozinha, em ciclo. Por enquanto o jogador é simulado: as jogadas vêm da gravação e o único clique é olhar as próprias cartas.
 
-**Fora do escopo:** jogador humano, multiplayer, dinheiro real, chat, voz, mobile.
+**Mudanças pedidas pela Sofia em 26/12/2026, que o dossiê ainda não traz:** 3 NPCs + jogador no lugar de 5 NPCs; mesa na largura toda, sem painéis laterais: fichas dos NPCs escritas junto da pilha, as do jogador numa barra no topo e as regras ativas em cartões no canto direito; Dealer ilustrado, da cintura para cima, na cabeceira; NPCs ilustrados; frase fixa `“My house. My rules.”`, nunca gerada pelo modelo; carta `CHAOS` na mão do Dealer, que é o verso da carta da regra nova e não tem efeito no jogo; cenário atrás da mesa (`scene/backdrop.ts`), que some na regra nova: cortina de palco por padrão, com `city` e `tvs` em teste por `?bg=` até a Sofia escolher. Nestes pontos vale este arquivo.
+
+**Fora do escopo:** multiplayer, dinheiro real, chat, voz, mobile.
 
 ## Estado atual do repositório
 
-Todo o código da demo fica em `poker/`. O protótipo 2D antigo (jogador humano, carta Caos, HAND SWAP) saiu do repositório: não o recrie nem use como referência.
+Todo o código da demo fica em `poker/`. O protótipo 2D antigo (HAND SWAP e afins) saiu do repositório: não o recrie nem use como referência.
 
 O front está em `poker/web/` e toca a gravação provisória `poker/contract/example-front.jsonl`. O backend ainda não existe. O que está pronto, o que falta e as dúvidas do formato das mensagens estão em `FRONT.md`; atualize-o quando o front mudar.
 
@@ -26,7 +28,7 @@ O front está em `poker/web/` e toca a gravação provisória `poker/contract/ex
 6. Telão 16:9, tela cheia, rodapé com modelo, chamadas, latência e custo.
 7. Arte original. Nada copiado do Balatro nem baixado de jogo, marca ou série. O logo da Eldorado é o oficial, sem alteração; nunca redesenhar.
 8. Projeto independente do `core/`, com o mesmo formato de replay e rodapé.
-9. Nunca cortar: os 8 efeitos, os 5 NPCs e o replay.
+9. Nunca cortar: os 8 efeitos, os 3 NPCs e o replay.
 
 ## Arquitetura
 
@@ -100,24 +102,23 @@ Sofia: design, mesa, animação e replay (`poker/web/`). Yohas: motor, regras, N
 
 **Critério "tire a IA"**, em 30 decisões gravadas, comparadas com um Dealer aleatório e um de regras fixas: nenhum efeito passa de 35%; todo sinal citado existe no estado enviado; há decisões entre 2 ou mais sinais concorrentes; o mesmo estado com históricos diferentes gera regras diferentes em parte dos casos; Richard aponta a fita do LLM sem rótulo.
 
-**Personagem:** busto na cabeceira, cabeça de TV de madeira, colete vinho e duas luvas soltas. Único com corpo. Não fala. Rosto vindo dos dados: estática em `thinking`, uma expressão fixa por `intent`, barras de cor em `timeout` ou `invalid`. Vira para o jogador citado e bate a carta na mesa.
+**Personagem:** ilustração em SVG (`ui/dealer-art.ts`) a partir do desenho da Sofia: cabeça de TV, colete vinho, terno. Não fala; a frase na borda da mesa é fixa. Rosto vindo dos dados: estática em `thinking`, uma expressão por `effect` da regra mais recente (pedido da Sofia; a `intent` aparece no carimbo), barras de cor em `timeout` ou `invalid`. Vira para o lado do jogador citado e bate a carta.
 
 ## NPCs e partida
 
 | Assento | NPC | Perfil | Cor |
 |---|---|---|---|
-| 0 | Vera | Entra pouco, aposta forte | `#9B8CFF` |
+| 0 | YOU | Jogador (simulado) | `#EFE9DA` |
 | 1 | Otto | Paga muito, aumenta pouco | `#3CCB5A` |
 | 2 | Nina | Blefadora, pressiona | `#FF8A3D` |
-| 3 | Bruno | Só joga mão boa | `#EFE9DA` |
-| 4 | Iris | Adapta pela leitura da mesa | `#5B8CFF` |
+| 3 | Iris | Adapta pela leitura da mesa | `#5B8CFF` |
 
 - NPCs jogam por cálculo e personalidade, **sem LLM e sem trapaça**: só veem cartas que a regra revelou. Decisão em até 300 ms.
 - Preflop pela fórmula de Chen; do flop em diante, equity por Monte Carlo (500 a 1.000 amostras) com o mesmo avaliador do jogo. Se a regra ativa altera a avaliação (como naipe morto ou pior mão vence), equity também no preflop.
 - Depois: pot odds e posição, leitura dos adversários, personalidade e ruído.
 - Stack 2.000, blinds 10/20 fixos, no-limit, uma ação a cada 1,2 s.
 - Quem quebra volta com stack novo na mão seguinte; a mesa reinicia a cada 30 mãos.
-- Cartas viradas para baixo até o showdown ou uma regra revelar.
+- Cartas viradas para baixo até o showdown ou uma regra revelar. O jogador clica nas dele para olhar; elas voltam viradas em 3 s.
 
 ## Formato das mensagens
 
@@ -166,35 +167,37 @@ Programa noturno de TV, seco e teatral. Falha de imagem é evento (regra nova, t
 | `--screen` | `#08070C` | Tela de rosto do Dealer |
 | `--wood`, `--wine` | `#8A4B2A`, `#6E1F3C` | TV e colete do Dealer |
 | `--metal` | `#4A4560` | Pescoço e peças do Dealer |
-| `--ok` | `#3CCB5A` | Expressão RESCUE SHORT |
+| `--ok` | `#3CCB5A` | Verde das barras de cor |
 
-NPCs: `--npc-vera`, `--npc-otto`, `--npc-nina`, `--npc-bruno`, `--npc-iris`. Tokens em `poker/web/ui/tokens.css`.
+Assentos: `--npc-you`, `--npc-otto`, `--npc-nina`, `--npc-iris`. Tokens em `poker/web/ui/tokens.css`.
 
 ### Fontes
 
-- **Rubik Mono One** (`--font-title`): regra no centro 96 px, regra na coluna 56, carimbo 36, nome do NPC 32.
-- **VT323** (`--font-osd`): pote 80 px, fichas do NPC 56, topo 56, evidência e contador 48, rodapé 32 (mínimo 24).
+- **Rubik Mono One** (`--font-title`): regra no centro 96 px, regra no cartão 32, carimbo 36, nome do NPC 32.
+- **VT323** (`--font-osd`): pote 80 px, vencedor 56, fichas 48, topo 56, evidência e contador 48 (32 no cartão da regra), rodapé 32 (mínimo 24).
 - **Space Grotesk** 500 ou 700 (`--font-body`): texto corrido 32 px.
 
 ### Forma
 
 - Espaços: só 4, 8, 16, 24, 32, 48, 64, 96 px.
 - Cantos: carta 10% da largura, painel 24 px, TV 26, carta da regra 30.
-- Bordas: painel 4 px, carta e TV 8, carta da regra 10.
+- Bordas: painel 2 px, carta e TV 8, carta da regra 10.
 - Sombra dura, sem desfoque: `8px 8px 0 rgba(0,0,0,.55)`. Carta da regra: `20px 24px 0` magenta.
-- Ícones dos efeitos: SVG 100×100, sem preenchimento, traço 7, pontas redondas. Âmbar na coluna, `--ink` sobre a carta âmbar.
+- Ícones dos efeitos: SVG 100×100, sem preenchimento, traço 7, pontas redondas. Âmbar no cartão da regra, `--ink` sobre a carta âmbar.
 
 ### Posições
 
 | Zona | x, y | Tamanho |
 |---|---|---|
 | Topo | 48, 24 | 1824 × 72 |
-| Mesa | 48, 112 | 1200 × 880 |
-| Coluna da regra | 1296, 112 | 576 × 848 |
+| Mesa | 48, 112 | 1824 × 880 |
+| Barra do jogador, mão e rua | 48, 112 | 1824 × 56 |
+| Cartões das regras | até 1848, 184 | 332 × 192 cada |
+| Ações do jogador | 468, 916 | 984 × 56 |
 | Rodapé | 48, 1020 | 1500 × 40 |
 | Selo Eldorado | 1616, 984 | 256 × 72 |
 
-**3D leve:** câmera fixa, que só se move na regra nova, aproximando do alvo. NPCs são TVs (caixa com tela). Sem personagens modelados além do Dealer, sem física, sem câmera livre.
+**3D leve:** câmera fixa, que só se move na regra nova, aproximando do alvo. Mesa com borda acolchoada e luz de trás, para os personagens fazerem sombra no tampo. NPCs são TVs ilustradas em SVG (`ui/npc-art.ts`), de pé em volta da mesa. Sem personagens modelados, sem física, sem câmera livre.
 
 ### Movimento (GSAP)
 
@@ -208,7 +211,7 @@ NPCs: `--npc-vera`, `--npc-otto`, `--npc-nina`, `--npc-bruno`, `--npc-iris`. Tok
 | Número contando | 400 ms | power1.out |
 | Rebobinar | 1.000 ms | linear |
 
-**Regra nova:** 0,0 s jogo pausa e tracking falha; 0,4 s carta cai e vira; 1,0 s nome enorme, alvo acende e o resto escurece; 2,0 s carimbo e número que motivou; 3,5 s carta voa para a coluna e o jogo retoma.
+**Regra nova:** 0,0 s jogo pausa e tracking falha; 0,4 s carta cai e vira; 1,0 s nome enorme, alvo acende e o resto escurece; 2,0 s carimbo e número que motivou; 3,5 s carta voa para o canto direito e o jogo retoma.
 
 ### Filtro VHS
 
@@ -230,6 +233,7 @@ O texto nunca passa pelo filtro. Padrão: nível 2.
 - Carimbo: `PUNISH LEADER` · `RESCUE SHORT` · `EXPOSE` · `RAISE STAKES` · `COOL DOWN`
 - Dealer: `TRACKING…` · `NO NEW RULE` · `NO SIGNAL`
 - Mesa: `VERA IS BACK` · `NEW TABLE`
+- Moldura: `HOUSE RULES` · `LATE NIGHT POKER` · `PREFLOP`, `FLOP`, `TURN`, `RIVER`
 - Rodapé: `MODEL gemma4:12b · CALLS 14 · LATENCY 2.3 s · COST $0.00`
 
 **Atalhos:** `R` ao vivo/replay, `F` tela cheia, `V` nível do VHS, `Space` pausa.

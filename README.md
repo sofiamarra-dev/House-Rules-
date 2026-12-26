@@ -1,6 +1,6 @@
 # House Rules
 
-🃏 Uma mesa de poker que joga sozinha, enquanto uma IA, o **Dealer**, lê a partida e muda as regras no meio do jogo. É uma demo para telão: cinco NPCs jogam, o público assiste e as fichas são fictícias.
+🃏 Uma mesa de poker que joga sozinha, enquanto uma IA, o **Dealer**, lê a partida e muda as regras no meio do jogo. É uma demo para telão: três NPCs e um jogador simulado, o público assiste e as fichas são fictícias.
 
 O visual é o de uma fita VHS de madrugada: mesa em 3D, jogadores com cara de TV e falhas de imagem a cada regra nova.
 

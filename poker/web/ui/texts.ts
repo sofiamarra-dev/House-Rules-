@@ -1,5 +1,5 @@
 // Todo texto da tela sai daqui. É a lista do dossiê: o modelo nunca escreve nada.
-import type { Effect, Intent, Signal } from '../replay/events.ts';
+import type { ActionKind, Effect, Intent, Signal } from '../replay/events.ts';
 import { fmt } from '../replay/table-state.ts';
 
 export const RULE_NAME: Record<Effect, string> = {
@@ -9,6 +9,9 @@ export const RULE_NAME: Record<Effect, string> = {
 export const STAMP: Record<Intent, string> = {
   PUNISH_LEADER: 'PUNISH LEADER', RESCUE_SHORT: 'RESCUE SHORT', EXPOSE: 'EXPOSE', RAISE_STAKES: 'RAISE STAKES', COOL_DOWN: 'COOL DOWN', PASS: '',
 };
+export const ACTION: Record<ActionKind, string> = { fold: 'FOLD', check: 'CHECK', call: 'CALL', bet: 'BET', raise: 'RAISE', all_in: 'ALL IN' };
+/** Textos fixos da moldura. A frase do Dealer é fixa: não vem do modelo. */
+export const FRAME = { brand: 'HOUSE RULES', tagline: 'LATE NIGHT POKER', quote: '“My house. My rules.”' };
 const EVIDENCE: Record<Signal, (n: string) => string> = {
   LEADER_DOMINANCE: n => `${n}% OF ALL CHIPS`, BLUFF_STREAK: n => `${n} BLUFFS CAUGHT`, FOLD_STREAK: n => `${n} FOLDS IN A ROW`,
   BIG_POT: n => `POT IS ${n} BIG BLINDS`, SHORT_STACK: n => `ONLY ${n} CHIPS LEFT`, NO_SHOWDOWN: n => `${n} HANDS, NO SHOWDOWN`,

@@ -7,6 +7,7 @@ import exampleTape from '../contract/example-front.jsonl?raw';
 import { parseTape, type GameEvent } from './replay/events.ts';
 import { LiveSource, TapePlayer } from './replay/sources.ts';
 import { emptyState, reduce } from './replay/table-state.ts';
+import type { Backdrop } from './scene/backdrop.ts';
 import { TableScene } from './scene/table-scene.ts';
 import { Hud, type Mode } from './ui/hud.ts';
 import { RuleShow } from './ui/rule-show.ts';
@@ -16,10 +17,10 @@ const query = new URLSearchParams(location.search), stage = document.getElementB
 const fit = () => { const k = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transform = `scale(${k}) translate(-50%,-50%)`; };
 addEventListener('resize', fit); fit();
 // as fontes precisam estar prontas antes de desenhar as cartas no canvas
-await Promise.all(['96px "Rubik Mono One"', '56px VT323', '500 32px "Space Grotesk"'].map(f => document.fonts.load(f)));
+await Promise.all(['96px "Rubik Mono One"', '56px VT323', '500 32px "Space Grotesk"', '700 32px "Space Grotesk"'].map(f => document.fonts.load(f)));
 gsap.ticker.lagSmoothing(0);
 
-const scene = new TableScene(document.getElementById('scene') as HTMLCanvasElement), hud = new Hud(stage), show = new RuleShow(stage, scene, hud);
+const scene = new TableScene(document.getElementById('scene') as HTMLCanvasElement, (query.get('bg') ?? 'curtain') as Backdrop), hud = new Hud(stage, scene), show = new RuleShow(stage, scene, hud);
 const tape = parseTape(exampleTape), mode: Mode = { kind: 'replay', paused: false, rewinding: false, connected: false };
 let state = emptyState(), queue: GameEvent[] = [], busy = false, session = 0, player: TapePlayer | null = null, live: LiveSource | null = null;
 
@@ -31,7 +32,7 @@ async function drain(id: number) {
     const e = queue.shift()!, next = reduce(state, e);
     if (e.type === 'rule_announced') {
       const before = state; state = next;
-      await show.play(e.payload, before.seats.find(s => s.seat === e.payload.target_seat)?.name ?? null, next.rules.length - 1, () => { hud.sync(state); scene.sync(state); });
+      await show.play(e.payload, before.seats.find(s => s.seat === e.payload.target_seat)?.name ?? null, () => { hud.sync(state); scene.sync(state); });
       continue;
     }
     if (e.type === 'dealer_status' && (e.payload.status === 'timeout' || e.payload.status === 'invalid')) scene.vhs.glitch(.25, 2);

@@ -21,7 +21,7 @@ test('fichas fecham, nunca há mais de 2 regras nem carta escondida à mostra', 
   for (const e of tape) {
     s = reduce(s, e);
     assert.ok(s.rules.length <= 2); assert.ok(s.seats.every(x => x.stack >= 0));
-    if (e.type === 'pot_awarded') assert.equal(s.seats.reduce((a, x) => a + x.stack, 0), 10000);
+    if (e.type === 'pot_awarded') assert.equal(s.seats.reduce((a, x) => a + x.stack, 0), 8000);
     if (e.type === 'cards_dealt' && !e.payload.visible) assert.ok(s.seats[e.payload.seat!].cards.every(c => c === null));
   }
 });

@@ -1,17 +1,17 @@
 // Gera poker/contract/example-front.jsonl: 12 mãos de mentira que passam pelos 8 efeitos e pelas falhas do Dealer.
-// Semente 28: a primeira em que toda regra tem um sinal verdadeiro que combina. Se um stack zerar, o gerador para.
+// Semente 145: a primeira em que toda regra tem um sinal verdadeiro que combina. Se um stack zerar, o gerador para.
 // As regras são roteirizadas (não há IA aqui) e as fichas são conferidas a cada mão.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { ActionKind, Effect, EventType, Intent, Payloads, RuleInfo, Signal, Suit, Trigger } from '../replay/events.ts';
 import { CATS, evaluate } from './evaluate.ts';
 
-const SEED = Number(process.argv[2] ?? 28), dry = process.argv.includes('--dry'); // --dry: só confere
+const SEED = Number(process.argv[2] ?? 145), dry = process.argv.includes('--dry'); // --dry: só confere
 let seed = SEED;
 const rng = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const BB = 20, TOTAL = 10000;
+const BB = 20, TOTAL = 8000, PLAYER = 0, N = 4; // o assento 0 é o jogador
 // começa no meio de uma sessão, para já haver líder e stack curto
-const seats = [['Vera', 4300], ['Otto', 1800], ['Nina', 2100], ['Bruno', 390], ['Iris', 1410]].map(([name, stack], seat) =>
-  ({ seat, name: name as string, stack: stack as number, hole: [] as string[], folded: false, bet: 0, folds: name === 'Bruno' ? 4 : 0, bluffs: name === 'Nina' ? 2 : 0 }));
+const seats = [['You', 2300], ['Otto', 3300], ['Nina', 2000], ['Iris', 400]].map(([name, stack], seat) =>
+  ({ seat, name: name as string, stack: stack as number, hole: [] as string[], folded: false, bet: 0, folds: 0, bluffs: name === 'Nina' ? 2 : 0 }));
 type S = typeof seats[number];
 interface Live extends RuleInfo { left: number; on: boolean }
 interface Plan { status?: 'timeout' | 'invalid'; pass?: true; effect?: Effect; target?: 'LEADER' | 'SHORT' | 'BLUFFER'; trigger?: Trigger; duration?: number; intent?: Intent; signal?: Signal }
@@ -29,7 +29,7 @@ const PLAN: Plan[] = [
   { pass: true },
 ];
 
-const lines: string[] = []; let t = 0, button = 2, pot = 0, lastPot = 0, calls = 0, rules: Live[] = [], board: string[] = [];
+const lines: string[] = []; let t = 0, button = 2, wins = 0, pot = 0, lastPot = 0, calls = 0, rules: Live[] = [], board: string[] = [];
 function emit<K extends EventType>(type: K, payload: Payloads[K], wait = 0) { lines.push(JSON.stringify({ v: 1, seq: lines.length, t, type, payload })); t += wait; }
 const live = (e: Effect) => rules.find(r => r.on && r.effect === e);
 const inHand = () => seats.filter(s => !s.folded);
@@ -53,13 +53,13 @@ function trigger(when: Trigger) {
 function betting(first: number, preflop: boolean, heat: number) {
   let cur = Math.max(...seats.map(s => s.bet)), raises = 0;
   const todo = new Set(inHand().map(s => s.seat));
-  for (let i = first; todo.size && inHand().length > 1; i = (i + 1) % 5) {
+  for (let i = first; todo.size && inHand().length > 1; i = (i + 1) % N) {
     const s = seats[i]; if (!todo.delete(i) || s.folded) continue;
     const toCall = cur - s.bet, before = pot, r = rng(), cap = Math.min(...inHand().map(x => x.stack + x.bet)); // sem all-in: a fita não tem pote paralelo
     const { cat } = evaluate([...s.hole, ...board], mods()), good = board.length ? cat >= 1 : new Set(s.hole.map(c => c[0])).size === 1 || s.hole.every(c => 'TJQKA'.includes(c[0]));
     let kind: ActionKind = toCall ? 'call' : 'check', amount = toCall;
     const canFold = toCall > 0 && inHand().length > 2;
-    if (canFold && !good && r < (s.name === 'Bruno' ? .95 : .45)) { kind = 'fold'; amount = 0; }
+    if (canFold && !good && r < .45) { kind = 'fold'; amount = 0; }
     else if (raises < 2 && r < heat * (good ? 1 : .35)) {
       let to = cur + Math.max(BB, Math.round(pot * (.4 + rng() * .4) / 10) * 10);
       if (live('BET_LID')?.target_seat === i) to = Math.min(to, cur + Math.floor(pot / 2 / 10) * 10);
@@ -72,22 +72,22 @@ function betting(first: number, preflop: boolean, heat: number) {
   }
 }
 function playHand(hand: number, heat: number) {
-  button = (button + 1) % 5; pot = 0; board = [];
+  button = (button + 1) % N; pot = 0; board = [];
   deck = [...'23456789TJQKA'].flatMap(r => [...'shdc'].map(s => r + s));
   for (let i = 51; i > 0; i--) { const j = rng() * (i + 1) | 0; [deck[i], deck[j]] = [deck[j], deck[i]]; }
   for (const s of seats) Object.assign(s, { hole: [deck.pop()!, deck.pop()!], folded: false, bet: 0 });
   emit('hand_started', { hand, button, blinds: [BB / 2, BB], seed: SEED }, 600);
-  pay(seats[(button + 1) % 5], BB / 2); pay(seats[(button + 2) % 5], BB);
-  for (let k = 1; k <= 5; k++) { const s = seats[(button + k) % 5]; emit('cards_dealt', { seat: s.seat, cards: s.hole, visible: false }, 250); }
+  pay(seats[(button + 1) % N], BB / 2); pay(seats[(button + 2) % N], BB);
+  for (let k = 1; k <= N; k++) { const s = seats[(button + k) % N]; emit('cards_dealt', { seat: s.seat, cards: s.hole, visible: false }, 250); }
   t += 400; trigger('NEXT_HAND');
-  betting((button + 3) % 5, true, heat);
+  betting((button + 3) % N, true, heat);
   for (const [name, n, when] of [['flop', 3, 'ON_FLOP'], ['turn', 1, 'ON_TURN'], ['river', 1, null]] as const) {
     if (inHand().length < 2) break;
     for (let k = 0; k < n; k++) board.push(deck.pop()!);
     for (const s of seats) s.bet = 0;
     emit('street', { name, board: [...board] }, 1300);
     if (when) trigger(when);
-    betting((button + 1) % 5, false, heat);
+    betting((button + 1) % N, false, heat);
   }
   const left = inHand(); let winners = left, name: string | null = null;
   if (left.length > 1) {
@@ -100,6 +100,7 @@ function playHand(hand: number, heat: number) {
   }
   const share = Math.floor(pot / winners.length);
   const awards = winners.map((s, i) => ({ seat: s.seat, amount: share + (i === 0 ? pot - share * winners.length : 0) }));
+  if (awards.some(a => a.seat === PLAYER)) wins++;
   for (const a of awards) seats[a.seat].stack += a.amount;
   emit('pot_awarded', { winners: awards, hand_name: name }, 2600); lastPot = pot; pot = 0;
   const b = live('BOUNTY'), prey = b && seats[b.target_seat!];
@@ -141,4 +142,4 @@ if (!dry) {
   const dir = new URL('../../contract/', import.meta.url); mkdirSync(dir, { recursive: true });
   writeFileSync(new URL('example-front.jsonl', dir), lines.join('\n') + '\n');
 }
-console.log(`${lines.length} eventos, ${Math.round(t / 1000)} s`);
+console.log(`${lines.length} eventos, ${Math.round(t / 1000)} s; mãos ganhas pelo jogador: ${wins}`);

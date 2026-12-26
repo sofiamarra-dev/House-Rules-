@@ -3,7 +3,7 @@ import { token } from '../ui/tokens.ts';
 
 export const CARD_W = 1, CARD_H = 1.4;
 const T = 0.035, PX = 256;
-const SUITS: Record<string, string> = { // naipes desenhados por nós, numa caixa 100×100
+export const SUITS: Record<string, string> = { // naipes desenhados por nós, numa caixa 100×100
   h: 'M50 92C10 60 4 42 4 29C4 14 15 6 27 6C38 6 46 13 50 22C54 13 62 6 73 6C85 6 96 14 96 29C96 42 90 60 50 92Z',
   d: 'M50 3L88 50L50 97L12 50Z',
   s: 'M50 4C88 34 97 48 97 61C97 74 88 81 77 81C68 81 60 77 56 70L62 96H38L44 70C40 77 32 81 23 81C12 81 3 74 3 61C3 48 12 34 50 4Z',
@@ -19,6 +19,12 @@ function draw(key: string) {
     g.strokeStyle = token('metal'); g.lineWidth = 10;
     for (let i = 0; i < 4; i++) g.strokeRect(26 + i * 24, 26 + i * 24, W - 52 - i * 48, H - 52 - i * 48); // antena de TV em anéis
     g.strokeStyle = token('muted'); g.lineWidth = 16; g.beginPath(); g.roundRect(8, 8, W - 16, H - 16, PX * .08); g.stroke();
+  } else if (key === 'chaos') { // barras de cor da TV; sem âmbar nem magenta, que têm uso reservado
+    const bars = ['paper', 'cyan', 'ok', 'npc-vera', 'suit-red', 'npc-iris'];
+    bars.forEach((b, i) => { g.fillStyle = token(b); g.fillRect(i * W / bars.length, 0, W / bars.length + 1, H); });
+    g.fillStyle = token('ink'); g.fillRect(0, H * .58, W, 84); g.strokeStyle = token('ink'); g.lineWidth = 16; g.beginPath(); g.roundRect(8, 8, W - 16, H - 16, PX * .08); g.stroke();
+    g.beginPath(); g.moveTo(146, 44); g.lineTo(98, 122); g.lineTo(158, 122); g.lineTo(110, 196); g.stroke();
+    g.fillStyle = token('paper'); g.font = `46px ${token('font-title')}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CHAOS', W / 2, H * .58 + 44, W - 40);
   } else {
     const color = token(key[1] === 'h' || key[1] === 'd' ? 'suit-red' : 'ink');
     g.fillStyle = token('paper'); g.fillRect(0, 0, W, H); g.fillStyle = color;
@@ -38,7 +44,7 @@ const face = new THREE.ShapeGeometry(shape), body = new THREE.ExtrudeGeometry(sh
 
 /** Carta com espessura, deitada na mesa. rotation.z = 0 mostra a frente; π mostra o verso. */
 export class Card extends THREE.Group {
-  value: string | null = null;
+  value: string | null = null; open = false;
   private front = new THREE.MeshLambertMaterial();
   private back = new THREE.MeshLambertMaterial({ map: texture('back') });
   constructor() {
