@@ -1,5 +1,5 @@
 import gsap from 'gsap';
-import { fmt, PLAYER, toAct, toCall, type TableState } from '../replay/table-state.ts';
+import { fmt, PLAYER, toAct, toCall, TURN_TIME, type TableState } from '../replay/table-state.ts';
 import { SUITS } from '../scene/cards.ts';
 import { isHit } from '../scene/npc-tv.ts';
 import type { TableScene } from '../scene/table-scene.ts';
@@ -8,6 +8,8 @@ import { ACTION, clock, evidence, FRAME, handsLeft, RULE_NAME } from './texts.ts
 import { SEAT_NAMES } from './tokens.ts';
 
 export const el = (cls: string, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
+/** Um salto curto do texto que acabou de mudar. */
+const pop = (e: Element) => e.animate([{ scale: 1.18 }, { scale: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1)' });
 /** Texto que veio de fora (nome, modelo) entra como texto, nunca como HTML. */
 export const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 export type Mode = { kind: 'live' | 'replay'; paused: boolean; rewinding: boolean; connected: boolean };
@@ -18,14 +20,14 @@ export class Hud {
   private seats = SEAT_NAMES.map((n, i) => { const e = el('seat', '<div class="name"></div><div class="last"></div>'); e.style.setProperty('--npc', `var(--npc-${n})`); e.dataset.seat = String(i); e.hidden = true; return e; });
   private stacks = SEAT_NAMES.map((_, i) => { const e = el('chips'); e.hidden = i === PLAYER; return e; }); // o do jogador fica na barra
   private you = el('you', `<svg viewBox="0 0 100 100"><path d="${SUITS.s}"/></svg><b></b><span></span><div class="share"><i></i></div>`);
-  private kinds = [0, 1, 2, 3].map(() => el('kind')); private controls = el('box actions');
-  private shown = new Map<Element, { v: number }>(); private stage: HTMLElement; private columnHtml = '';
+  private kinds = [0, 1, 2, 3].map(() => el('kind')); private controls = el('box actions'); private clock = el('clock', '<i></i>'); private myTurn = false;
+  private shown = new Map<Element, { v: number }>(); private stage: HTMLElement; private columnHtml = ''; private potWas: string | number = 0;
   private hole = el('hole'); private dealerBox = el('dealer');
   constructor(stage: HTMLElement, scene: TableScene) {
     this.stage = stage; const top = el('top'); this.rew.hidden = true;
     top.append(el('brand', `<i>HR</i><b>${FRAME.brand}</b><small>${FRAME.tagline}</small>`), this.mode, this.dealer);
     const frame = el('box frame'), bar = el('bar'), where = el('where'); where.append(this.hand, this.street); bar.append(this.you, where); frame.append(bar);
-    this.dealerBox.append(scene.dealer.el, el('quote', FRAME.quote)); this.controls.append(...this.kinds);
+    this.dealerBox.append(el('quote', FRAME.quote)); this.controls.append(...this.kinds, this.clock);
     this.hole.addEventListener('pointerdown', () => scene.peek()); // clicar nas próprias cartas
     stage.append(this.dealerBox, this.pot, ...this.stacks, ...this.seats, frame, this.hole, this.rules, this.controls, top, this.foot, this.rew);
   }
@@ -40,7 +42,7 @@ export class Hud {
       const x = s.seats[i]; e.hidden = !x; if (!x) return; const [name, last] = e.children, icons = s.rules.filter(r => r.active && r.target_seat === i).map(r => icon(r.effect)).join('');
       name.innerHTML = `${esc(x.name.toUpperCase())}${icons}`; e.classList.toggle('hit', isHit(s, i)); this.stacks[i].classList.toggle('folded', x.folded);
       const chips = i === PLAYER ? this.you.children[2] : this.stacks[i];
-      this.count(chips, x.stack, snap); last.textContent = x.last; e.classList.toggle('folded', x.folded);
+      this.count(chips, x.stack, snap); if (!snap && x.last && last.textContent !== x.last) pop(last); last.textContent = x.last; e.classList.toggle('folded', x.folded);
     });
     this.hole.hidden = !s.mine.length || !!s.seats[PLAYER]?.folded || !!s.seats[PLAYER]?.cards.some(c => c);
     this.street.textContent = s.street; const me = s.seats[PLAYER], total = s.pot + s.seats.reduce((a, x) => a + x.stack, 0);
@@ -50,27 +52,34 @@ export class Hud {
     const mine = s.turn?.seat === PLAYER ? s.turn : null, turn = toAct(s) === PLAYER, owed = toCall(s, PLAYER), open = !s.seats.some(x => x.bet);
     const now = [['FOLD', ''], owed ? ['CALL', fmt(owed)] : ['CHECK', ''], [open ? 'BET' : 'RAISE', ''], ['ALL IN', '']], done = mine && !turn ? { fold: 0, check: 1, call: 1, bet: 2, raise: 2, all_in: 3 }[mine.kind] : -1;
     if (mine && done > 0) now[done] = [ACTION[mine.kind], mine.amount ? fmt(mine.amount) : ''];
-    this.controls.classList.toggle('turn', turn);
+    for (const e of [this.controls, this.hole, this.seats[PLAYER]]) e.classList.toggle('turn', turn);
+    if (turn !== this.myTurn) this.countdown(this.myTurn = turn);
     this.kinds.forEach((e, i) => { e.classList.toggle('on', done === i); e.innerHTML = `<b>${now[i][0]}</b><span>${now[i][1]}</span>`; });
     this.pot.classList.toggle('notice', !!s.notice);
+    if (!snap && (s.notice?.title ?? s.pot) !== this.potWas) pop(this.pot); this.potWas = s.notice?.title ?? s.pot;
     if (s.notice) { gsap.killTweensOf(this.shown.get(this.pot) ?? {}); this.shown.delete(this.pot); this.pot.innerHTML = `<small>${esc(s.notice.detail)}</small>${esc(s.notice.title)}`; }
     else if (s.pot) this.count(this.pot, s.pot, snap, n => `POT ${fmt(n)}`); else this.pot.textContent = '';
     const html = s.rules.map(r => `<div class="rule${r.active ? '' : ' waiting'}">${icon(r.effect)}<h2>${RULE_NAME[r.effect]}</h2><div class="info">${r.target_seat == null ? '' : `<b>${esc(s.seats[r.target_seat]?.name.toUpperCase() ?? '')}</b> · `}${handsLeft(r.handsLeft)}<br>${evidence(r.evidence)}</div></div>`).join('') || '<div class="none">NO RULES ACTIVE</div>';
     if (html !== this.columnHtml) this.rules.innerHTML = this.columnHtml = html;
     const m = s.metrics; this.foot.textContent = m ? `MODEL ${m.model} · CALLS ${m.calls} · LATENCY ${(m.latency_ms / 1000).toFixed(1)} s · COST $${m.cost.toFixed(2)}` : '';
   }
+  /** A barra de tempo da vez do jogador: esvazia em TURN_TIME e pisca nos 5 s finais. Para junto com a pausa. */
+  private countdown(on: boolean) {
+    const bar = this.clock.firstElementChild!; gsap.killTweensOf(bar); this.clock.classList.remove('low'); if (!on) return;
+    gsap.fromTo(bar, { scaleX: 1 }, { scaleX: 0, duration: TURN_TIME, ease: 'none', onUpdate: () => { this.clock.classList.toggle('low', Number(gsap.getProperty(bar, 'scaleX')) * TURN_TIME <= 5); } });
+  }
   focus(target: number | null | undefined) { // undefined = nada em destaque
     this.stage.classList.toggle('dim', target !== undefined); [this.seats, this.stacks].forEach(l => l.forEach((e, i) => e.classList.toggle('focus', target === null || target === i)));
   }
   tick(scene: TableScene, m: Mode, t: number) {
-    this.stage.dataset.vhs = String(scene.vhs.level);
+    this.stage.classList.toggle('paused', m.paused); this.stage.dataset.vhs = String(scene.vhs.level);
     const text = m.rewinding ? '◀◀ REW' : m.paused ? '❚❚ PAUSE' : m.kind === 'replay' ? `▶ REPLAY ${clock(t)}` : m.connected ? '● LIVE' : 'NO SIGNAL';
     if (this.mode.textContent !== text) this.mode.textContent = text;
     this.mode.classList.toggle('live', m.kind === 'live' && m.connected && !m.paused && !m.rewinding); this.rew.hidden = !m.rewinding;
     this.seats.forEach((e, i) => { const p = scene.project(i); e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; });
     this.stacks.forEach((e, i) => { const c = scene.project('chips', i); e.style.left = c.x + 'px'; e.style.top = c.y + 'px'; });
-    const d = scene.head(); this.dealerBox.style.transform = `translate(${d.x}px,${d.y}px) scale(${d.k})`;
-    const h = scene.project('hand'); this.hole.classList.toggle('open', scene.peeking); this.hole.style.left = h.x + 'px'; this.hole.style.top = h.y + 'px';
+    const d = scene.head(); this.dealerBox.style.transform = `translate(${d.x}px,${d.y}px) scale(${Math.max(1, d.k)})`;
+    const h = scene.project('hand'); this.hole.classList.toggle('open', scene.peeking); this.hole.style.left = h.x + 'px'; this.hole.style.top = h.y + 'px'; this.hole.style.transform = `translate(-50%,-50%) scale(${scene.scale})`;
     const p = scene.project('pot'); this.pot.style.left = p.x + 'px'; this.pot.style.top = p.y + 'px';
   }
 }

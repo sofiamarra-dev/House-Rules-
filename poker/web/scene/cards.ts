@@ -34,7 +34,7 @@ function draw(key: string) {
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-const texture = (key: string) => { let t = cache.get(key); if (!t) cache.set(key, t = draw(key)); return t; };
+export const cardTexture = (key: string) => { let t = cache.get(key); if (!t) cache.set(key, t = draw(key)); return t; };
 
 const shape = new THREE.Shape(), r = CARD_W * .1, w = CARD_W / 2, h = CARD_H / 2; // canto = 10% da largura
 shape.moveTo(-w + r, -h); shape.lineTo(w - r, -h); shape.quadraticCurveTo(w, -h, w, -h + r); shape.lineTo(w, h - r); shape.quadraticCurveTo(w, h, w - r, h);
@@ -44,9 +44,9 @@ const face = new THREE.ShapeGeometry(shape), body = new THREE.ExtrudeGeometry(sh
 
 /** Carta com espessura, deitada na mesa. rotation.z = 0 mostra a frente; π mostra o verso. */
 export class Card extends THREE.Group {
-  value: string | null = null; open = false;
+  value: string | null = null; open = false; goal = '' /* lugar para onde foi mandada */;
   private front = new THREE.MeshLambertMaterial();
-  private back = new THREE.MeshLambertMaterial({ map: texture('back') });
+  private back = new THREE.MeshLambertMaterial({ map: cardTexture('back') });
   constructor() {
     super();
     const flat = new THREE.Group(), a = new THREE.Mesh(face, this.front), b = new THREE.Mesh(face, this.back);
@@ -54,7 +54,7 @@ export class Card extends THREE.Group {
     a.position.z = T / 2 + .002; b.position.z = -T / 2 - .002; b.rotation.y = Math.PI; side.castShadow = true;
     flat.add(side, a, b); flat.rotation.x = -Math.PI / 2; this.add(flat); this.rotation.z = Math.PI;
   }
-  setValue(v: string) { this.value = v; this.front.map = texture(v); this.front.needsUpdate = true; }
+  setValue(v: string) { this.value = v; this.front.map = cardTexture(v); this.front.needsUpdate = true; }
   setDim(on: boolean) { this.front.color.setScalar(on ? .3 : 1); }
   dispose() { this.front.dispose(); this.back.dispose(); this.removeFromParent(); }
 }

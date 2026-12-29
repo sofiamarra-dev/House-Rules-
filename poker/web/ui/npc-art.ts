@@ -1,62 +1,68 @@
-// Os NPCs, desenhados por nós em SVG: uma TV com corpo, roupa e cara próprios para cada um.
-// O mesmo desenho vira textura na mesa e retrato no painel; por isso as cores saem prontas, sem var().
+// A frente dos NPCs em SVG, a partir da referência da Sofia: três tons da própria cor e rosto em traço claro.
+// Vira textura no corpo 3D (scene/npc-tv.ts); por isso as cores saem prontas, sem var().
 import { token } from './tokens.ts';
 
 export type Look = 'normal' | 'hit' | 'win' | 'lose' | 'out';
-type Paint = { c: string; ink: string; paper: string; dark: string; screen: string; metal: string; wine: string };
+/** c = cor do assento; light, mid, deep e glass são misturas dela com os tokens claros e escuros. */
+export type Paint = { c: string; light: string; mid: string; deep: string; glass: string; ink: string };
 type Art = (p: Paint, l: Look) => string;
 
-const line = (d: string, color: string, w = 6) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}"/>`;
+export const mix = (a: string, b: string, k: number) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+const line = (d: string, color: string, w = 15) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}"/>`;
 const shape = (d: string, fill: string, more = '') => `<path d="${d}" fill="${fill}" ${more}/>`;
-const shade = (d: string, p: Paint, o = .35) => `<path d="${d}" fill="${p.ink}" stroke="none" opacity="${o}"/>`;
-const cross = (x: number, y: number, r: number, c: string) => line(`M${x - r} ${y - r}L${x + r} ${y + r}M${x + r} ${y - r}L${x - r} ${y + r}`, c, 7);
+const flat = (d: string, fill: string) => shape(d, fill, 'stroke="none"');
+const cross = (x: number, y: number, r: number, c: string) => line(`M${x - r} ${y - r}L${x + r} ${y + r}M${x + r} ${y - r}L${x - r} ${y + r}`, c);
+const scan = (d: string, p: Paint) => line(d, p.mid, 5);
 
-/** Iris, a leitora fria: um olho só, facetada, gola em asas. */
-const iris: Art = (p, l) => {
-  const pupil = l === 'hit' ? 6 : l === 'win' ? 13 : 9, eye = 'M72 97Q112 52 168 85Q128 128 72 97Z';
-  const blades = [0, 60, 120, 180, 240, 300].map(a => `<path d="M120 90L120 73" transform="rotate(${a} 120 90)" stroke="${p.ink}" stroke-width="3"/>`).join('');
-  const face = l === 'out' ? line('M74 97Q120 116 168 86', p.c, 7)
-    : `${shape(eye, p.paper)}<circle cx="120" cy="90" r="19" fill="${p.c}" stroke-width="4"/>${blades}<circle cx="120" cy="90" r="${pupil}" fill="${p.ink}" stroke="none"/><circle cx="127" cy="83" r="4" fill="${p.paper}" stroke="none"/>`
-      + (l === 'lose' ? shape('M70 97Q112 50 170 85L150 90Q112 84 72 97Z', p.c) : '') + (l === 'win' ? line('M84 66Q112 48 146 56', p.c, 6) : '');
-  return line('M166 38L198 14', p.ink, 12) + line('M166 38L198 14', p.metal, 5) + `<circle cx="200" cy="13" r="8" fill="${p.c}"/>`
-    + shape('M66 146L16 190L72 180L100 197L122 172L146 196L170 177L226 184L182 134Z', p.dark) + shape('M66 146L16 190L72 180L96 150Z', p.c) + shape('M182 134L226 184L170 177L152 144Z', p.c) + shape('M110 160L122 172L136 158L124 194Z', p.paper, 'stroke-width="4"')
-    + shape('M48 50L172 32L194 46L206 118L190 134L66 152L46 138L34 66Z', p.c) + shade('M172 32L194 46L206 118L190 134Z', p) + shade('M46 138L190 118L190 134L66 152Z', p, .25)
-    + shape('M58 66L166 50L178 62L183 108L174 118L76 132L64 122L52 76Z', p.screen) + face;
-};
-/** Otto, o que paga tudo: gorducho, viseira de cassino, camisa florida e uma pilha de fichas. */
+/** Otto, o que paga tudo: caixote verde, dois botões no topo, grade ao lado e olhos quadrados. */
 const otto: Art = (p, l) => {
-  const eyes = l === 'out' ? line('M78 94H100M126 94H148', p.c, 7) : l === 'win' ? line('M76 98Q88 80 100 98M126 98Q138 80 150 98', p.c, 7) : l === 'lose' ? cross(88, 92, 8, p.c) + cross(138, 92, 8, p.c)
-    : [88, 138].map(x => `<circle cx="${x}" cy="92" r="13" fill="${p.paper}" stroke="none"/><circle cx="${x + 2}" cy="${l === 'hit' ? 92 : 95}" r="${l === 'hit' ? 4 : 6}" fill="${p.ink}" stroke="none"/>`).join('') + (l === 'hit' ? '' : shape('M73 90Q88 72 103 90ZM123 90Q138 72 153 90Z', p.c, 'stroke="none"'));
-  const mouth = l === 'out' ? line('M98 122H128', p.c, 6) : l === 'lose' ? line('M90 128Q113 108 136 128', p.c, 7) : l === 'hit' ? `<ellipse cx="113" cy="122" rx="10" ry="9" fill="${p.c}" stroke="none"/>`
-    : shape('M80 110H146Q142 136 113 136Q84 136 80 110Z', p.paper, 'stroke-width="4"') + shape('M107 111H119V122H107Z', p.ink, 'stroke="none"');
-  const flower = (x: number, y: number) => [0, 72, 144, 216, 288].map(a => `<circle cx="${x}" cy="${y - 6}" r="4" transform="rotate(${a} ${x} ${y})" fill="${p.paper}" stroke="none"/>`).join('');
-  return shape('M48 148Q18 160 14 197H226Q222 160 192 148Z', p.wine) + flower(48, 180) + flower(78, 172) + flower(162, 174) + shape('M84 152L120 188L156 152Z', p.paper)
-    + `<rect x="28" y="40" width="184" height="118" rx="42" fill="${p.c}"/>` + shade('M178 42Q212 46 212 82V116Q212 154 176 157Q190 140 190 100Q190 60 178 42Z', p)
-    + `<rect x="48" y="62" width="130" height="82" rx="28" fill="${p.screen}"/><circle cx="195" cy="88" r="7" fill="${p.paper}" stroke-width="4"/><circle cx="195" cy="112" r="7" fill="${p.paper}" stroke-width="4"/>` + eyes + mouth
-    + shape('M44 42Q120 2 196 42L190 58Q120 28 50 58Z', p.paper) + shape('M50 56Q120 26 190 56L216 76Q120 38 24 76Z', p.c) + shade('M50 56Q120 26 190 56L216 76Q120 38 24 76Z', p, .45)
-    + [0, 1, 2, 3].map(i => `<rect x="180" y="${182 - i * 11}" width="44" height="12" rx="5" fill="${i % 2 ? p.paper : p.c}" stroke-width="4"/>`).join('');
+  const box = (x: number, y: number, r: number) => `<rect x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}" rx="5" fill="none" stroke="${p.light}" stroke-width="15"/>`;
+  const face = l === 'out' ? line('M250 268H318M368 268H436', p.mid, 17) + line('M300 334H386', p.mid)
+    : l === 'win' ? line('M248 282L283 240L318 282M367 282L402 240L437 282', p.light, 17) + shape('M278 312H408V336L386 360H300L278 336Z', p.light, 'stroke="none"')
+      : l === 'lose' ? cross(283, 258, 28, p.light) + cross(402, 258, 28, p.light) + line('M296 352V332H390V352', p.light)
+        : l === 'hit' ? box(283, 255, 40) + box(402, 255, 40) + flat('M273 245H293V265H273ZM392 245H412V265H392Z', p.light) + `<rect x="322" y="322" width="42" height="36" rx="4" fill="none" stroke="${p.light}" stroke-width="13"/>`
+          : box(283, 262, 31) + box(402, 262, 31) + line('M298 332H380', p.light);
+  return shape('M210 145H606L636 205V382L606 436H198L152 392V205Z', p.c) + `<rect x="183" y="175" width="326" height="222" rx="26" fill="${p.glass}"/><rect x="536" y="178" width="74" height="212" fill="${p.deep}"/>`
+    + line('M556 214H590M556 248H590M556 282H590M556 318H590M556 354H590', p.light, 10) + scan('M220 222H470M220 306H470M220 350H470', p) + line('M220 416H292M314 416H340', p.light, 8) + face;
 };
-/** Nina, a blefadora: afiada, antenas em raio, jaqueta de gola alta, sorriso de canto com presa. */
+/** Iris, a leitora: monitor facetado de lado, um olho com diafragma e lapelas. */
+const iris: Art = (p, l) => {
+  const open = l === 'win' ? 26 : l === 'hit' ? 9 : 18, blades = [0, 60, 120, 180, 240, 300].map(a => `<path d="M${357 + open} 176L${357 + open * .4} 128" transform="rotate(${a} 357 176)" stroke="${p.light}" stroke-width="6"/>`).join('');
+  const eye = l === 'out' ? line('M262 184Q357 226 452 172', p.mid, 17)
+    : flat(l === 'hit' ? 'M240 182Q357 62 474 170Q357 290 240 182Z' : 'M250 182Q357 80 462 168Q357 274 250 182Z', p.light) + `<circle cx="357" cy="176" r="52" fill="${p.c}" stroke="${p.glass}" stroke-width="7"/>${blades}<circle cx="357" cy="176" r="${open}" fill="${p.glass}" stroke="none"/><circle cx="342" cy="158" r="10" fill="${p.light}" stroke="none"/>`
+      + (l === 'lose' ? shape('M244 186Q357 70 468 168L462 176Q357 160 250 190Z', p.mid, `stroke="${p.light}" stroke-width="8"`) : '');
+  const mouth = l === 'win' ? line('M330 262Q376 292 424 252', p.light, 13) : l === 'lose' ? line('M352 276Q388 250 424 268', p.light, 11) : l === 'hit' ? line('M370 268H412', p.light, 11) : l === 'out' ? '' : line('M372 250Q400 260 424 240', p.light, 11);
+  return shape('M160 92L560 58L622 112L608 278L548 364L206 350L146 294L126 160Z', p.c) + shape('M172 116L542 80L588 126L578 272L520 322L212 306L164 264L146 162Z', p.deep) + shape('M194 134L524 100L558 134L546 262L508 298L226 294L186 256L172 172Z', p.glass, 'stroke-width="8"')
+    + scan('M196 226H548M206 262H540', p) + line('M184 180V160L204 146L258 138M486 276H514L536 250', p.light, 7) + line('M222 340H282M302 342H324', p.light, 8) + eye + mouth;
+};
+/** Nina, a blefadora: capacete laranja de astronauta, fone com microfone e cara de poucos amigos. */
 const nina: Art = (p, l) => {
-  const eyes = l === 'out' ? line('M76 92L106 98M136 97L166 88', p.c, 7) : l === 'lose' ? cross(90, 92, 9, p.c) + cross(150, 90, 9, p.c)
-    : l === 'win' ? line('M74 100L92 82L108 100M132 98L150 80L168 96', p.c, 8)
-      : shape('M68 78L110 95Q96 112 80 104Z', p.paper, 'stroke="none"') + shape('M174 72L130 94Q146 110 162 100Z', p.paper, 'stroke="none"') + shape(l === 'hit' ? 'M88 91L93 97L88 102L84 97Z' : 'M90 88L96 96L90 106L84 96Z', p.ink, 'stroke="none"') + shape(l === 'hit' ? 'M150 88L155 94L150 99L146 94Z' : 'M150 84L156 93L150 103L144 93Z', p.ink, 'stroke="none"')
-        + line(l === 'hit' ? 'M70 68L108 74M172 62L134 72' : 'M70 70L110 84M176 54L136 74', p.c, 7);
-  const mouth = l === 'out' ? line('M102 120H138', p.c, 6) : l === 'lose' ? line('M96 126L108 118L120 126L132 118L144 126', p.c, 6) : l === 'hit' ? line('M100 122H142', p.c, 7)
-    : line(l === 'win' ? 'M88 112Q120 140 160 106' : 'M94 118Q130 130 160 106', p.c, 7) + shape('M138 119L150 114L148 129Z', p.paper, 'stroke="none"');
-  const bolt = 'M74 40L58 24L74 22L52 2M168 34L182 20L168 16L190 0';
-  return line(bolt, p.ink, 14) + line(bolt, p.c, 6)
-    + shape('M54 140L22 104L10 197H108L120 168L132 197H230L220 98L186 140Z', p.dark) + shape('M54 140L22 104L28 176L70 162Z', p.metal) + shape('M186 140L220 98L212 176L170 162Z', p.metal) + shape('M100 152H142L120 182Z', p.wine)
-    + [[24, 118], [27, 140], [30, 162], [217, 114], [214, 138], [211, 160]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4" fill="${p.paper}" stroke="none"/>`).join('')
-    + shape('M24 42L216 26L188 148L58 154Z', p.c) + shade('M216 26L188 148L172 149L194 28Z', p) + shade('M52 140L190 134L188 148L58 154Z', p, .25)
-    + shape('M44 58L192 46L172 132L70 137Z', p.screen) + eyes + mouth;
+  const face = l === 'out' ? line('M312 270H374M440 262H504', p.mid, 17) + line('M368 326H456', p.mid)
+    : l === 'win' ? line('M306 276L342 236L378 270M434 264L472 222L510 256', p.light, 17) + line('M334 304L366 334L396 312L426 342L456 308L496 326', p.light, 16)
+      : l === 'lose' ? cross(342, 252, 26, p.light) + cross(474, 242, 26, p.light) + line('M350 340L380 316L410 336L440 312L470 332', p.light)
+        : l === 'hit' ? line('M306 216L374 244M438 238L512 200', p.light, 17) + `<circle cx="346" cy="276" r="13" fill="${p.light}" stroke="none"/><circle cx="474" cy="266" r="13" fill="${p.light}" stroke="none"/>` + line('M366 330L396 318L424 334L454 316', p.light)
+          : line('M312 256L372 276M438 256L508 222', p.light, 17) + line('M354 322L396 306L422 332L456 292L496 284', p.light, 16);
+  return shape('M280 192Q440 100 600 166L668 256L660 346Q600 412 470 430L376 424L246 372L222 280Z', p.c) + shape('M276 212Q420 130 552 178L602 240L586 352Q480 402 400 396L312 384L262 334Z', p.glass)
+    + scan('M286 252L548 212M282 300L578 256M296 350L574 306', p)
+    + face;
 };
 const ART: Record<string, Art> = { iris, otto, nina };
-
-/** SVG pronto, 240×200. Alvo de regra ganha cantos magenta. */
-export function npcSvg(name: string, look: Look, target = false) {
-  const p: Paint = { c: token(`npc-${name}`), ink: token('void'), paper: token('paper'), dark: token('felt-in'), screen: token('screen'), metal: token('metal'), wine: token('wine') };
-  const corners = target ? `<path d="M4 34V4H34M206 4H236V34M236 166V196H206M34 196H4V166" fill="none" stroke="${token('magenta')}" stroke-width="8" stroke-linejoin="miter"/>` : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="600" viewBox="0 0 240 200" stroke="${p.ink}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">${ART[name](p, look)}${corners}</svg>`;
-}
-export const npcUrl = (name: string, look: Look, target = false) => `data:image/svg+xml,${encodeURIComponent(npcSvg(name, look, target))}`;
+/** Contorno da frente de cada cabeça, nas mesmas coordenadas do desenho, e o centro dele. */
+export const FRONT: Record<string, { at: [number, number]; edge: [number, number][] }> = {
+  otto: { at: [394, 290], edge: [[210, 145], [606, 145], [636, 205], [636, 382], [606, 436], [198, 436], [152, 392], [152, 205]] },
+  iris: { at: [374, 211], edge: [[160, 92], [560, 58], [622, 112], [608, 278], [548, 364], [206, 350], [146, 294], [126, 160]] },
+  nina: { at: [445, 287], edge: [[222, 280], [250, 236], [280, 192], [360, 158], [440, 143], [525, 146], [600, 166], [668, 256], [660, 346], [600, 392], [535, 419], [470, 430], [376, 424], [246, 372]] },
+};
+/** Área do desenho em volta do centro. */
+export const ART_W = 560, ART_H = 380;
+export const paint = (name: string): Paint => { const c = token(`npc-${name}`), ink = token('void'); return { c, ink, light: mix(c, token('paper'), .68), mid: mix(c, ink, .5), deep: mix(c, ink, .72), glass: mix(c, ink, .86) }; };
+const svg = (x: number, y: number, w: number, h: number, ink: string, body: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w * 2}" height="${h * 2}" viewBox="${x} ${y} ${w} ${h}" stroke="${ink}" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`)}`;
+export const faceUrl = (name: string, look: Look) => { const p = paint(name), [x, y] = FRONT[name].at; return svg(x - ART_W / 2, y - ART_H / 2, ART_W, ART_H, p.ink, `<rect x="${x - 300}" y="${y - 200}" width="600" height="400" fill="${p.c}" stroke="none"/>${ART[name](p, look)}`); };
+/** Peito de cada um: gola do Otto, lapelas da Iris, macacão da Nina. Origem no alto do tronco, 0,0. */
+export const chestUrl = (name: string) => {
+  const p = paint(name), base = `<rect x="-300" y="-20" width="600" height="400" fill="${name === 'iris' ? p.deep : p.mid}" stroke="none"/>`, zip = line('M0 90V340', p.ink, 12);
+  return svg(-ART_W / 2, 0, ART_W, ART_H, p.ink, base + zip + (name === 'otto' ? shape('M-62 -10L0 96L62 -10Z', p.ink) + flat('M-34 -10H34L0 60Z', p.light)
+    : name === 'iris' ? shape('M-120 -10L-70 104L0 60L-34 -10Z', p.c) + shape('M120 -10L70 104L0 60L34 -10Z', p.c) + shape('M-28 -10H28L0 72Z', p.light) : shape('M-130 -10L-70 84L0 108L70 84L130 -10Z', p.c)));
+};
+/** Moldura magenta em volta de quem a regra atinge. */
+export const cornersUrl = () => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="720" height="600" viewBox="0 0 240 200"><path d="M4 34V4H34M206 4H236V34M236 166V196H206M34 196H4V166" fill="none" stroke="${token('magenta')}" stroke-width="7"/></svg>`)}`;

@@ -6,9 +6,9 @@ Responda em português. A interface do jogo é em inglês.
 
 ## O que é
 
-Mesa de Texas Hold'em com 3 NPCs (Otto, Nina e Iris), um jogador (YOU) e fichas fictícias. Uma IA, o **Dealer**, lê a mesa e muda as regras. É uma demo para telão: roda sozinha, em ciclo. Por enquanto o jogador é simulado: as jogadas vêm da gravação e o único clique é olhar as próprias cartas.
+Mesa de Texas Hold'em com 3 NPCs (Otto, Nina e Iris), um jogador (YOU) e fichas fictícias. Uma IA, o **Dealer**, lê a mesa e muda as regras. É uma demo para telão: roda sozinha, em ciclo. Por enquanto o jogador é simulado: as jogadas vêm da gravação e os únicos cliques são olhar as próprias cartas, brincar com as fichas e abrir a ajuda.
 
-**Mudanças pedidas pela Sofia em 26/12/2026, que o dossiê ainda não traz:** 3 NPCs + jogador no lugar de 5 NPCs; mesa na largura toda, sem painéis laterais: fichas dos NPCs escritas junto da pilha, as do jogador numa barra no topo e as regras ativas em cartões no canto direito; Dealer ilustrado, da cintura para cima, na cabeceira; NPCs ilustrados; frase fixa `“My house. My rules.”`, nunca gerada pelo modelo; carta `CHAOS` na mão do Dealer, que é o verso da carta da regra nova e não tem efeito no jogo; cenário atrás da mesa (`scene/backdrop.ts`), que some na regra nova: cortina de palco por padrão, com `city` e `tvs` em teste por `?bg=` até a Sofia escolher. Nestes pontos vale este arquivo.
+**Mudanças pedidas pela Sofia em 26/12/2026, que o dossiê ainda não traz:** 3 NPCs + jogador no lugar de 5 NPCs; mesa na largura toda, sem painéis laterais: fichas dos NPCs escritas junto da pilha, as do jogador numa barra no topo e as regras ativas em cartões no canto direito; Dealer em 3D, da cintura para cima, na cabeceira; NPCs em 3D; frase fixa `“My house. My rules.”`, nunca gerada pelo modelo; carta `CHAOS` na mão do Dealer, que é o verso da carta da regra nova e não tem efeito no jogo; cenário atrás da mesa (`scene/backdrop.ts`), que some na regra nova: um cassino visto numa TV de tubo, com luzes que piscam (28/12); quadro com altura fixa de 1080 e largura que acompanha a janela, de 16:9 até 2,4:1 (pedido de 28/12): a mesa se alarga junto e o telão 16:9 continua sendo a referência; e, também de 28/12, vez do jogador com 15 s, lista das mãos, roleta das regras e pote na cor de quem apostou, descritos abaixo. Nestes pontos vale este arquivo.
 
 **Fora do escopo:** multiplayer, dinheiro real, chat, voz, mobile.
 
@@ -102,7 +102,7 @@ Sofia: design, mesa, animação e replay (`poker/web/`). Yohas: motor, regras, N
 
 **Critério "tire a IA"**, em 30 decisões gravadas, comparadas com um Dealer aleatório e um de regras fixas: nenhum efeito passa de 35%; todo sinal citado existe no estado enviado; há decisões entre 2 ou mais sinais concorrentes; o mesmo estado com históricos diferentes gera regras diferentes em parte dos casos; Richard aponta a fita do LLM sem rótulo.
 
-**Personagem:** ilustração em SVG (`ui/dealer-art.ts`) a partir do desenho da Sofia: cabeça de TV, colete vinho, terno. Não fala; a frase na borda da mesa é fixa. Rosto vindo dos dados: estática em `thinking`, uma expressão por `effect` da regra mais recente (pedido da Sofia; a `intent` aparece no carimbo), barras de cor em `timeout` ou `invalid`. Vira para o lado do jogador citado e bate a carta.
+**Personagem:** boneco 3D (`scene/dealer.ts`, pedido de 28/12), com rosto e colete em SVG (`ui/dealer-art.ts`), a partir do desenho da Sofia: cabeça de TV, colete vinho, terno. Não fala; a frase na borda da mesa é fixa. Rosto vindo dos dados: estática em `thinking`, uma expressão por `effect` da regra mais recente (pedido da Sofia; a `intent` aparece no carimbo), barras de cor em `timeout` ou `invalid`. Vira a cabeça para quem tem a vez de jogar (28/12) e, no fim da mão, para o jogador citado; bate a carta. Distribui as cartas com o braço livre e tem um surto diferente por `effect` (28/12), quando a regra nova pousa e a cada rua em que ela está ativa.
 
 ## NPCs e partida
 
@@ -117,6 +117,7 @@ Sofia: design, mesa, animação e replay (`poker/web/`). Yohas: motor, regras, N
 - Preflop pela fórmula de Chen; do flop em diante, equity por Monte Carlo (500 a 1.000 amostras) com o mesmo avaliador do jogo. Se a regra ativa altera a avaliação (como naipe morto ou pior mão vence), equity também no preflop.
 - Depois: pot odds e posição, leitura dos adversários, personalidade e ruído.
 - Stack 2.000, blinds 10/20 fixos, no-limit, uma ação a cada 1,2 s.
+- **Vez do jogador** (pedido de 28/12): 15 s para escolher. Botões acesos, contorno ciano nas cartas dele, etiqueta YOU pulsando e barra de tempo, que pisca nos 5 s finais. Se o tempo acabar, o motor dá CHECK, ou FOLD se houver aposta a pagar; o front só mostra a barra. Enquanto ele é simulado, a jogada da gravação sai em 4 s.
 - Quem quebra volta com stack novo na mão seguinte; a mesa reinicia a cada 30 mãos.
 - Cartas viradas para baixo até o showdown ou uma regra revelar. O jogador clica nas dele para olhar; elas voltam viradas em 3 s.
 
@@ -157,9 +158,9 @@ Programa noturno de TV, seco e teatral. Falha de imagem é evento (regra nova, t
 | `--shell` | `#241F36` | Painéis, TVs dos NPCs, verso das cartas |
 | `--paper` | `#EFE9DA` | Cartas e texto principal |
 | `--muted` | `#B8B2CC` | Rodapé e texto secundário |
-| `--amber` | `#FFC247` | **Só** regra nova: carta e ícones |
+| `--amber` | `#FFC247` | **Só** regra nova: carta, ícones e a fatia da roleta |
 | `--magenta` | `#FF3D81` | **Só** quem a regra atinge |
-| `--cyan` | `#2EE6D6` | Replay, dados do Dealer, borda da mesa |
+| `--cyan` | `#2EE6D6` | Replay, dados do Dealer, borda da mesa, vez do jogador |
 | `--rec` | `#FF4B3E` | **Só** o indicador ao vivo |
 | `--suit-red` | `#D4164F` | Copas e ouros |
 | `--felt-in`, `--felt-out` | `#3D3164`, `#1A1628` | Gradiente do tampo |
@@ -185,19 +186,24 @@ Assentos: `--npc-you`, `--npc-otto`, `--npc-nina`, `--npc-iris`. Tokens em `poke
 - Sombra dura, sem desfoque: `8px 8px 0 rgba(0,0,0,.55)`. Carta da regra: `20px 24px 0` magenta.
 - Ícones dos efeitos: SVG 100×100, sem preenchimento, traço 7, pontas redondas. Âmbar no cartão da regra, `--ink` sobre a carta âmbar.
 
-### Posições
+### Posições (em 1920×1080; em tela mais larga, as margens laterais se mantêm)
 
 | Zona | x, y | Tamanho |
 |---|---|---|
-| Topo | 48, 24 | 1824 × 72 |
-| Mesa | 48, 112 | 1824 × 880 |
-| Barra do jogador, mão e rua | 48, 112 | 1824 × 56 |
-| Cartões das regras | até 1848, 184 | 332 × 192 cada |
-| Ações do jogador | 468, 916 | 984 × 56 |
-| Rodapé | 48, 1020 | 1500 × 40 |
-| Selo Eldorado | 1616, 984 | 256 × 72 |
+| Topo | 32, 8 | 1856 × 72 |
+| Mesa (quase até as bordas, pedido de 28/12) | 16, 88 | 1888 × 936 |
+| Barra do jogador, mão e rua | 16, 88 | 1888 × 56 |
+| Cartões das regras | até 1880, 162 | 332 × 192 cada |
+| Barra de tempo do jogador (só na vez dele) | 468, 920 | 984 × 16 |
+| Ações do jogador | 468, 944 | 984 × 56 |
+| Rodapé | 32, 1032 | 1500 × 40 |
+| Selo Eldorado (dentro da mesa, no canto) | 1624, 928 | 256 × 72 |
 
-**3D leve:** câmera fixa, que só se move na regra nova, aproximando do alvo. Mesa com borda acolchoada e luz de trás, para os personagens fazerem sombra no tampo. NPCs são TVs ilustradas em SVG (`ui/npc-art.ts`), de pé em volta da mesa. Sem personagens modelados, sem física, sem câmera livre.
+**Ajuda** (`ui/help.ts`, pedido de 28/12, em teste): botão `?` na barra do topo ou `H`. A mesa encolhe e vai para a direita, e a lista das mãos entra à esquerda (32, 162, 440 de largura), sem cobrir nada. A ordem segue `SMALL_IS_BIG` e `UPSIDE_DOWN`; o naipe do `DEAD_SUIT` escurece. O jogo não para; fecha com outro clique, em 20 s ou quando chega regra nova.
+
+**3D leve:** câmera fixa, que só se move na regra nova, aproximando do alvo. Mesa com borda acolchoada e luz de trás, para os personagens fazerem sombra no tampo. NPCs são bonecos 3D simples (`scene/npc-tv.ts`, pedido de 28/12): cabeça de TV, pescoço e tronco facetados, em tons chapados da cor do assento, com o rosto desenhado em SVG (`ui/npc-art.ts`). O Dealer usa as mesmas peças (`scene/toon.ts`). Sentam do lado de fora da mesa, virados para ela, e nunca tocam a borda. Sem física, sem câmera livre.
+
+**Pote** (pedido de 28/12): um montinho de colunas retas e encostadas, uma cor por coluna, na cor de quem apostou. Sem misturar cores nem entortar.
 
 ### Movimento (GSAP)
 
@@ -210,8 +216,15 @@ Assentos: `--npc-you`, `--npc-otto`, `--npc-nina`, `--npc-iris`. Tokens em `poke
 | Câmera vai e volta | 600 ms cada | power2.inOut |
 | Número contando | 400 ms | power1.out |
 | Rebobinar | 1.000 ms | linear |
+| Dealer lança cartas | 200 ms até soltar, 340 ms entre jogadores | power2.in |
+| Dealer vira a cabeça para quem joga | 400 ms | power2.inOut |
+| Surto do Dealer | até 2 s | varia por regra |
+| Ficha voa (aposta ao pote, pote ao vencedor) | 500 ms, 55 ms entre fichas | arco |
+| Ficha com o mouse em cima, ou clicada | ondula; salta por 1 s | arco |
 
-**Regra nova:** 0,0 s jogo pausa e tracking falha; 0,4 s carta cai e vira; 1,0 s nome enorme, alvo acende e o resto escurece; 2,0 s carimbo e número que motivou; 3,5 s carta voa para o canto direito e o jogo retoma.
+**Regra nova:** 0,0 s jogo pausa e a roleta freia; 0,75 s o Dealer trava a roleta na regra e a fatia acende; 1,0 s tracking falha; 1,4 s carta cai e vira; 2,0 s nome enorme, alvo acende e o resto escurece; 3,0 s carimbo e número que motivou; 4,5 s carta voa para o canto direito e o jogo retoma.
+
+**Roleta das regras** (`scene/wheel.ts`, pedido de 28/12, em teste): 8 fatias, uma por efeito, atrás do Dealer. **Nunca sorteia:** ele a puxa em `thinking`, ela gira enquanto a IA pensa e para no efeito que veio em `rule_announced`, travada pela mão dele. Em `timeout`, `invalid` ou `PASS`, perde força e apaga. A fatia escolhida é a única em âmbar.
 
 ### Filtro VHS
 
@@ -233,10 +246,11 @@ O texto nunca passa pelo filtro. Padrão: nível 2.
 - Carimbo: `PUNISH LEADER` · `RESCUE SHORT` · `EXPOSE` · `RAISE STAKES` · `COOL DOWN`
 - Dealer: `TRACKING…` · `NO NEW RULE` · `NO SIGNAL`
 - Mesa: `VERA IS BACK` · `NEW TABLE`
+- Ajuda: `BEST HANDS` · nomes das 9 mãos · `GIVE UP THE HAND` · `STAY FOR FREE` · `MATCH THE BET` · `BET MORE` · `BET EVERYTHING`
 - Moldura: `HOUSE RULES` · `LATE NIGHT POKER` · `PREFLOP`, `FLOP`, `TURN`, `RIVER`
 - Rodapé: `MODEL gemma4:12b · CALLS 14 · LATENCY 2.3 s · COST $0.00`
 
-**Atalhos:** `R` ao vivo/replay, `F` tela cheia, `V` nível do VHS, `Space` pausa.
+**Atalhos:** `R` ao vivo/replay, `F` tela cheia, `V` nível do VHS, `H` ajuda, `Space` pausa.
 
 **Replay:** o front lê o JSONL direto, respeita o `t` de cada evento e funciona sem backend. A fita guarda o jogo inteiro.
 

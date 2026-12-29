@@ -25,7 +25,7 @@ const LEVELS = [[0, 0, 0, 0], [.10, .03, 1, 0], [.18, .06, 2, 0], [.28, .10, 4, 
 
 /** Só recebe a cena 3D. Os textos são HTML por cima e nunca passam por aqui. */
 export class Vhs {
-  level = 2;
+  level = 2; private width = 1920;
   private composer: EffectComposer; private tracking = new Tracking();
   private scan = new ScanlineEffect({ blendFunction: BlendFunction.MULTIPLY, density: 1.1 });
   private noise = new NoiseEffect({ blendFunction: BlendFunction.SCREEN, premultiply: true }) /* só sobre o que tem luz: o fundo continua --ink */;
@@ -39,10 +39,11 @@ export class Vhs {
     this.composer.addPass(new EffectPass(camera, this.scan, this.noise, this.edge));
     this.setLevel(2);
   }
+  setSize(w: number, h: number) { this.width = w; this.composer.setSize(w, h, false); this.setLevel(this.level); }
   setLevel(n: number) {
     this.level = n; const [scan, noise, px, curve] = LEVELS[n];
     this.scan.blendMode.opacity.value = scan; this.noise.blendMode.opacity.value = noise;
-    this.split.offset.set(px / 1920, 0); this.edge.blendMode.opacity.value = n >= 2 ? 1 : 0; this.tracking.u('curve').value = curve;
+    this.split.offset.set(px / this.width, 0); this.edge.blendMode.opacity.value = n >= 2 ? 1 : 0; this.tracking.u('curve').value = curve;
   }
   /** Uma falha: a faixa desce a tela. Funciona também no nível 0, porque é evento e não filtro. */
   glitch(seconds = .25, sweeps = 1) {

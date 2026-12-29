@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseEvent, parseTape } from '../replay/events.ts';
-import { emptyState, reduce } from '../replay/table-state.ts';
+import { emptyState, PLAYER, reduce, toAct, TURN_TIME } from '../replay/table-state.ts';
 import { evaluate } from '../tools/evaluate.ts';
+import { example, HANDS, ranking } from '../ui/hands.ts';
 
 const text = readFileSync(new URL('../../contract/example-front.jsonl', import.meta.url), 'utf8'), tape = parseTape(text);
 
@@ -35,4 +36,36 @@ test('avaliador da fita', () => {
   assert.equal(v('2h 5h 9h Jh Kh As Ad', { small: true }).cat, 1);
   assert.equal(v('2h 5h 9h Jh Kh As Ad', { dead: 'h' }).cat, 1);
   assert.ok(v('As Ad 2c 3c 9d Jh Kd', { small: true }).score > v('2h 5h 9h Jh Kh As 3d', { small: true }).score);
+});
+
+test('toAct acerta quem joga em todas as ações da gravação', () => {
+  let s = emptyState(), n = 0;
+  for (const e of tape) { if (e.type === 'action') { assert.equal(toAct(s), e.payload.seat, `seq ${e.seq}`); n++; } s = reduce(s, e); }
+  assert.ok(n > 0);
+});
+
+test('na gravação, o jogador tem ao menos 4 s para a barra aparecer e joga antes de o tempo acabar', () => {
+  let s = emptyState(), since: number | null = null;
+  for (const e of tape) {
+    if (e.type === 'action' && e.payload.seat === PLAYER) { assert.ok(since != null); const wait: number = e.t - since; assert.ok(wait >= 3900 && wait < TURN_TIME * 1000, `seq ${e.seq}: ${wait} ms`); }
+    s = reduce(s, e); if (toAct(s) !== PLAYER) since = null; else since ??= e.t;
+  }
+});
+
+test('a lista de mãos do painel segue a ordem do avaliador, com e sem regra', () => {
+  for (const small of [false, true]) for (const low of [false, true]) {
+    // com par acima de trinca, o avaliador joga a trinca como par: ela sai da comparação
+    const want = HANDS.map((h, i) => ({ i, score: evaluate(h.cards, { small }).score * (low ? -1 : 1) })).sort((a, b) => b.score - a.score).map(x => x.i).filter(i => !small || i !== 5);
+    assert.deepEqual(ranking([...(small ? ['SMALL_IS_BIG' as const] : []), ...(low ? ['UPSIDE_DOWN' as const] : [])]).filter(i => !small || i !== 5), want);
+  }
+  for (const dead of 'shdc') HANDS.forEach((_, i) => assert.ok(example(i, dead).some(c => c[1] !== dead)));
+});
+
+test('o que cada um pôs na mão soma o pote, inclusive com TAX', () => {
+  let s = emptyState(), n = 0;
+  for (const e of tape) {
+    s = reduce(s, e); if (e.type !== 'action' && e.type !== 'hand_started' && e.type !== 'table_snapshot') continue;
+    assert.equal(s.seats.reduce((a, x) => a + x.paid, 0), s.pot, `seq ${e.seq}`); if (e.type === 'action') { assert.equal(s.pot, e.payload.pot); n++; }
+  }
+  assert.ok(n > 0);
 });
