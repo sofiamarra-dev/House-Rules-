@@ -12,8 +12,10 @@ export const STAMP: Record<Intent, string> = {
 export const ACTION: Record<ActionKind, string> = { fold: 'FOLD', check: 'CHECK', call: 'CALL', bet: 'BET', raise: 'RAISE', all_in: 'ALL IN' };
 /** Textos fixos da moldura. A frase do Dealer é fixa: não vem do modelo. */
 export const FRAME = { brand: 'HOUSE RULES', tagline: 'LATE NIGHT POKER', quote: '“My house. My rules.”' };
+/** Audiência e os dois finais do episódio (pedido da Sofia, 29/12). */
+export const AUDIENCE = { label: 'AUDIENCE', zones: ['LOW', 'MID', 'HIGH'], escaped: 'YOU ESCAPED', off_air: 'OFF THE AIR' };
 /** Painel de ajuda (pedido da Sofia, 28/12). */
-export const HELP = { title: 'BEST HANDS', actions: [['FOLD', 'GIVE UP THE HAND'], ['CHECK', 'STAY FOR FREE'], ['CALL', 'MATCH THE BET'], ['RAISE', 'BET MORE'], ['ALL IN', 'BET EVERYTHING']] };
+export const HELP = { button: 'HOW TO PLAY', title: 'BEST HANDS', actions: [['FOLD', 'GIVE UP THE HAND'], ['CHECK', 'STAY FOR FREE'], ['CALL', 'MATCH THE BET'], ['RAISE', 'BET MORE'], ['ALL IN', 'BET EVERYTHING']] };
 const EVIDENCE: Record<Signal, (n: string) => string> = {
   LEADER_DOMINANCE: n => `${n}% OF ALL CHIPS`, BLUFF_STREAK: n => `${n} BLUFFS CAUGHT`, FOLD_STREAK: n => `${n} FOLDS IN A ROW`,
   BIG_POT: n => `POT IS ${n} BIG BLINDS`, SHORT_STACK: n => `ONLY ${n} CHIPS LEFT`, NO_SHOWDOWN: n => `${n} HANDS, NO SHOWDOWN`,

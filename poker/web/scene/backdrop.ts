@@ -63,7 +63,7 @@ function tube(src: HTMLCanvasElement) {
 /** Cenário atrás da mesa, só dentro do quadro. Dois desenhos, que se alternam para as luzes piscarem. */
 export function backdrop(v: View, width: number) {
   return [0, 1].map(frame => {
-    const room = document.createElement('canvas'); room.width = v.w; room.height = v.h; casino(room.getContext('2d', { willReadFrequently: true })!, v.w, v.h, frame);
+    const room = document.createElement('canvas'); room.width = v.w; room.height = v.h; const r = room.getContext('2d', { willReadFrequently: true })!, k = v.h / 876; r.scale(k, k); casino(r, v.w / k, 876, frame); // o desenho foi feito para 876 de altura
     const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = width; c.height = 1080; g.fillStyle = token('ink'); g.fillRect(0, 0, width, 1080); g.drawImage(tube(room), v.x, v.y);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   });

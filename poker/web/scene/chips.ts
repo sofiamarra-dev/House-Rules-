@@ -27,7 +27,7 @@ class Pile {
   readonly slots: number[] | null; // no pote: coluna × HIGH + altura de cada ficha
   constructor(name: string, heap = false) { this.slots = heap ? [] : null; this.mesh = new THREE.InstancedMesh(geo, skins(name), MAX + FLY); this.mesh.count = 0; this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; }
   get shown() { return Math.max(0, this.count - this.hidden); }
-  at(i: number, out = new THREE.Vector3()) { if (this.slots) { const s = this.slots[Math.min(i, this.slots.length - 1)] ?? 0, [x, z] = CELLS[Math.floor(s / HIGH)]; return out.set(this.x + x, .06 + (s % HIGH) * .1, this.z + z); } const col = Math.floor(i / HIGH); return out.set(this.x + (col % 3 - (this.count > HIGH ? .5 : 0)) * .52 * this.dir, .06 + (i % HIGH) * .1, this.z + Math.floor(col / 3) * .5); }
+  at(i: number, out = new THREE.Vector3()) { if (this.slots) { const s = this.slots[Math.min(i, this.slots.length - 1)] ?? 0, [x, z] = CELLS[Math.floor(s / HIGH)]; return out.set(this.x + x, .06 + (s % HIGH) * .1, this.z + z); } const col = Math.floor(i / HIGH), a = (col % 4 - (this.count > HIGH ? .5 : 0)) * .52 * this.dir, b = -Math.floor(col / 4) * .5; return out.set(this.x + a, .06 + (i % HIGH) * .1, this.z + b); }
 }
 const chips = (amount: number) => Math.min(MAX, amount > 0 ? Math.max(1, Math.round(amount / 150)) : 0);
 
@@ -67,6 +67,8 @@ export class Chips {
   toss(i: number) { for (const p of i >= this.seats.length ? this.pots : [this.piles[i]]) if (p && this.now - p.kick > 1.2) p.kick = this.now; }
   /** Meio de cada pilha visível, para achar a que está sob o mouse. */
   centers() { return this.piles.map(p => p.shown && p.slots ? new THREE.Vector3(p.x + .3, .2, p.z - .2) : p.shown ? new THREE.Vector3(p.x + (p.count > HIGH ? .26 * p.dir : 0), Math.min(HIGH, p.shown) * .05, p.z) : null); }
+  /** Lugar do número de fichas de quem senta dos lados: embaixo da pilha, um pouco para o meio da mesa, longe da borda. */
+  beside(i: number) { const p = this.seats[i]; return new THREE.Vector3(p.x + .75 * p.dir, 0, p.z + .45); }
   tick(ms: number) {
     const t = this.now = ms / 1000, dt = Math.min(.1, t - this.last), o = new THREE.Object3D(), end = new THREE.Vector3(); this.last = t; o.rotation.order = 'YXZ';
     for (const p of this.piles) for (const f of p.flights) if (t >= f.start + FLIGHT && f.gain >= 0) { f.to.hidden = Math.max(0, f.to.hidden - f.gain); f.to.land = t; f.gain = -1; }

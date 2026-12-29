@@ -1,7 +1,7 @@
 import gsap from 'gsap';
 import * as THREE from 'three';
 import type { Effect } from '../replay/events.ts';
-import { chestUrl, faceUrl, SCREEN_H, SCREEN_W, type Face } from '../ui/dealer-art.ts';
+import { chestUrl, faceUrl, RULED, SCREEN_H, SCREEN_W, type Face } from '../ui/dealer-art.ts';
 import { mix } from '../ui/npc-art.ts';
 import { token } from '../ui/tokens.ts';
 import { cardTexture } from './cards.ts';
@@ -17,19 +17,20 @@ const REST = { x: -15, y: 9, z: 13 }, WIND = { x: -12, y: 40, z: 26 }; // braço
 const THROW = [{ x: -66, y: 26, z: 34 }, { x: 0, y: 24, z: 42 }, { x: 14, y: 27, z: 38 }]; // esquerda, frente, direita
 const PULL = [{ x: -72, y: 78, z: 4 }, { x: -76, y: 18, z: 14 }], GRAB = { x: -62, y: 64, z: -14 }; // na roleta: puxão para girar e mão que trava
 const HOLD = { x: 70, y: 50, z: 12 }; // mão da carta CHAOS
+const TRICK_GAP = 2600, LEAN = -.2; // pausa entre os truques com a CHAOS, em ms, e inclinação dela na mão
 const VEST: Pt[] = [[-12, -54], [12, -54], [29, -46], [23, -14], [28, 8], [26, 60], [-26, 60], [-28, 8], [-23, -14], [-29, -46]];
 const TV: Pt[] = [[-44, -31], [44, -31], [47, -28], [47, 28], [44, 31], [-44, 31], [-47, 28], [-47, -28]];
 const GLASS: Pt[] = [[-41, -23], [-38, -26], [27, -26], [30, -23], [30, 23], [27, 26], [-38, 26], [-41, 23]];
 
 /** Um braço de duas peças: o cotovelo sai da posição da mão. */
-class Arm {
+export class Arm {
   readonly hand = new THREE.Group(); private parts: THREE.Group[]; private elbow: THREE.Group; private from: THREE.Vector3; private pole: THREE.Vector3;
-  constructor(toon: Toon, to: THREE.Group, from: THREE.Vector3, pole: THREE.Vector3, sleeve: string) {
+  constructor(toon: Toon, to: THREE.Group, from: THREE.Vector3, pole: THREE.Vector3, sleeve: string, skin = token('paper')) {
     this.from = from; this.pole = pole;
     this.parts = [UPPER, FORE].map((len, i) => { const g = new THREE.Group(); toon.solid(g, new THREE.CylinderGeometry(i ? 6 : 7, i ? 7 : 8, len, 8).translate(0, len / 2, 0), sleeve); to.add(g); return g; });
     this.elbow = new THREE.Group(); toon.solid(this.elbow, new THREE.IcosahedronGeometry(7.4, 1), sleeve, false); to.add(this.elbow, this.hand);
     // luva: palma, polegar e punho da camisa
-    toon.solid(this.hand, new THREE.IcosahedronGeometry(9, 1).scale(1, .95, .8), token('paper')); toon.solid(this.hand, new THREE.IcosahedronGeometry(4, 1).translate(-6, 6, 4), token('paper'));
+    toon.solid(this.hand, new THREE.IcosahedronGeometry(9, 1).scale(1, .95, .8), skin); toon.solid(this.hand, new THREE.IcosahedronGeometry(4, 1).translate(-6, 6, 4), skin);
   }
   put(p: { x: number; y: number; z: number }) {
     const to = v(p.x, p.y, p.z).sub(this.from), d = Math.min(UPPER + FORE - .5, to.length()), dir = to.normalize(), a = (UPPER ** 2 - FORE ** 2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, UPPER ** 2 - a * a));
@@ -41,11 +42,12 @@ class Arm {
 
 /** O Dealer da Sofia em 3D: cabeça de TV, pescoço de metal, colete e dois braços. Rosto e gestos vêm dos dados. */
 export class Dealer extends THREE.Group {
-  private toon = new Toon(1.7); private faces = new Map<Face, THREE.Texture>(); private face: Face | null = null; private glass: THREE.MeshBasicMaterial;
+  private toon = new Toon(1.7); private faces = new Map<Face, THREE.Texture>(); private wide = new Map<Face, THREE.Texture>(); /* o segundo quadro das criaturas */ private face: Face | null = null; private glass: THREE.MeshBasicMaterial;
   private snow = document.createElement('canvas'); private snowMap: THREE.CanvasTexture; private last = 0;
   // cabeça em camadas, para os movimentos se somarem: balanço → olhar → surto → giro no próprio centro
   private sway = new THREE.Group(); private gaze = new THREE.Group(); private mad = new THREE.Group(); private core = new THREE.Group(); private ant = new THREE.Group(); private neck = new THREE.Group();
-  private free: Arm; private holder: Arm; private at = { ...REST }; private hold = { ...HOLD }; private held = new THREE.Group(); private chaos = new THREE.Group();
+  private free: Arm; private holder: Arm; private at = { ...REST }; private hold = { ...HOLD }; private held = new THREE.Group(); private chaos = new THREE.Group(); private card!: THREE.Group;
+  private play = { x: 0, y: 0, z: 0, turn: 0 }; private trick: gsap.core.Timeline | null = null; private nth = 0; private next = 0; private clock = 0; // truques com a CHAOS
   private back: gsap.core.Tween | null = null; private grip: gsap.core.Timeline | null = null; private throws: gsap.core.Timeline[] = []; private fit: gsap.core.Timeline | null = null; private twins: THREE.Object3D[] = []; private aim: number | null = null; // para onde olha, em radianos
   constructor() {
     super(); this.scale.setScalar(UNIT); this.rotation.y = -.14; this.position.set(0, .2, -4.3); const t = this.toon, sleeve = mix(token('felt-in'), token('npc-vera'), .28), paper = token('paper'), metal = token('metal'), loader = new THREE.TextureLoader();
@@ -59,7 +61,8 @@ export class Dealer extends THREE.Group {
     this.sway.position.set(0, NECK + 16, -12); this.add(this.sway); this.sway.add(this.gaze); this.gaze.rotation.order = 'YXZ'; this.gaze.add(this.mad); this.mad.add(this.core); this.core.position.y = HEAD_UP; const h = this.core;
     t.solid(h, loft(TV, [[22, .97], [19, 1], [-16, 1], [-20, .86], [-38, .62]]), token('wood')); t.solid(h, loft(GLASS, [[23.5, 1.05], [21, 1.05]]), token('void'), false);
     this.snow.width = 18; this.snow.height = 12; this.snowMap = new THREE.CanvasTexture(this.snow); this.snowMap.colorSpace = THREE.SRGBColorSpace; this.snowMap.magFilter = THREE.NearestFilter;
-    for (const f of ['idle', 'bars', 'no_signal', 'OPEN_HAND', 'THIRD_CARD', 'DEAD_SUIT', 'UPSIDE_DOWN', 'SMALL_IS_BIG', 'BET_LID', 'TABLE_TAX', 'BOUNTY'] as Face[]) this.faces.set(f, load(faceUrl(f)));
+    for (const f of ['idle', 'bars', 'no_signal', ...RULED] as Face[]) this.faces.set(f, load(faceUrl(f)));
+    for (const f of RULED) this.wide.set(f, load(faceUrl(f, true)));
     this.glass = t.plate(h, GLASS, this.faces.get('idle')!, [-5.5 - SCREEN_W / 2, -SCREEN_H / 2, SCREEN_W, SCREEN_H], 24);
     for (const y of [16, 5]) t.solid(h, new THREE.CylinderGeometry(3.4, 3.4, 4, 10).rotateX(Math.PI / 2).translate(38.5, y, 24), paper);
     for (const y of [-6, -11, -16]) t.solid(h, new THREE.BoxGeometry(8, 2, 2).translate(38.5, y, 22.5), token('wine'), false);
@@ -67,8 +70,8 @@ export class Dealer extends THREE.Group {
     this.ant.position.y = 31; h.add(this.ant); for (const [x, bx, by] of [[-7, -24, 24], [9, 26, 27]]) { t.solid(this.ant, rod(v(x, 0, 0), v(bx, by, 0), 1.7), token('muted')); t.solid(this.ant, new THREE.IcosahedronGeometry(4.4, 1).translate(bx, by, 0), token('cyan')); }
     // braços: o livre distribui, o outro segura a CHAOS
     this.free = new Arm(t, this, v(-28, 40, -10), v(-1, -.15, -.2), sleeve); this.holder = new Arm(t, this, v(28, 40, -10), v(.3, -1, 0), sleeve);
-    const card = (to: THREE.Group, name: 'back' | 'chaos', angle: number, z: number) => { const g = new THREE.Group(), e: Pt[] = [[-13, -19], [13, -19], [13, 19], [-13, 19]]; t.solid(g, loft(e, [[.6, 1], [-.6, 1]]), paper); t.plate(g, e, cardTexture(name), [-13, -19, 26, 38], .9); g.position.set(0, 21, z); g.rotation.z = angle; to.add(g); };
-    card(this.chaos, 'chaos', -.2, 2); this.holder.hand.add(this.chaos); card(this.held, 'back', .16, 3); card(this.held, 'back', -.16, 5); this.held.visible = false; this.free.hand.add(this.held);
+    const card = (to: THREE.Group, name: 'back' | 'chaos', angle: number, z: number) => { const g = new THREE.Group(), e: Pt[] = [[-13, -19], [13, -19], [13, 19], [-13, 19]]; t.solid(g, loft(e, [[.6, 1], [-.6, 1]]), paper); t.plate(g, e, cardTexture(name), [-13, -19, 26, 38], .9); g.position.set(0, 21, z); g.rotation.z = angle; to.add(g); return g; };
+    this.card = card(this.chaos, 'chaos', LEAN, 2); const rear = new THREE.Group(), edge: Pt[] = [[-13, -19], [13, -19], [13, 19], [-13, 19]]; rear.rotation.y = Math.PI; t.plate(rear, edge, cardTexture('chaos'), [-13, -19, 26, 38], .9); this.card.add(rear); /* desenho dos dois lados, para girar */ this.holder.hand.add(this.chaos); card(this.held, 'back', .16, 3); card(this.held, 'back', -.16, 5); this.held.visible = false; this.free.hand.add(this.held);
     this.arms(); this.setFace('idle');
   }
   light(k: number) { this.toon.light(k); }
@@ -82,6 +85,7 @@ export class Dealer extends THREE.Group {
   private turn(yaw: number | null) { gsap.to(this.gaze.rotation, { y: yaw == null ? 0 : yaw - TURN - this.rotation.y, x: yaw == null ? 0 : .1, z: -.08 * Math.sign(yaw ?? 0), duration: .4, ease: 'power2.inOut', overwrite: true }); }
   /** O braço da carta sobe e bate em `delay` segundos. */
   slam(delay: number) {
+    this.settle();
     gsap.killTweensOf(this.hold); gsap.timeline({ delay: Math.max(0, delay - .3) }).to(this.hold, { x: 58, y: 84, z: 8, duration: .2, ease: 'power1.out' }).to(this.hold, { x: 40, y: 15, z: 38, duration: .1, ease: 'power2.in' }).to(this.hold, { ...HOLD, duration: .25 }, '+=.1');
   }
   /** Lança cartas para um lado (-1 esquerda, 0 frente, 1 direita), depois de `wait` segundos. */
@@ -98,9 +102,29 @@ export class Dealer extends THREE.Group {
   /** Onde a mão solta a carta, na cena. */
   release(side: number) { const p = THROW[side + 1]; return v(p.x, p.y, p.z).multiplyScalar(UNIT).applyEuler(this.rotation).add(this.position); }
   /** Volta tudo ao repouso, sem gesto pendente. */
-  rest() { this.calm(); this.grip?.kill(); this.aim = null; gsap.killTweensOf(this.gaze.rotation); this.gaze.rotation.set(0, 0, 0); this.back?.kill(); for (const t of this.throws) t.kill(); this.throws = []; gsap.killTweensOf(this.hold); Object.assign(this.at, REST); Object.assign(this.hold, HOLD); this.held.visible = false; this.arms(); }
+  rest() { this.calm(); this.settle(); this.next = 0; this.grip?.kill(); this.aim = null; gsap.killTweensOf(this.gaze.rotation); this.gaze.rotation.set(0, 0, 0); this.back?.kill(); for (const t of this.throws) t.kill(); this.throws = []; gsap.killTweensOf(this.hold); Object.assign(this.at, REST); Object.assign(this.hold, HOLD); this.held.visible = false; this.arms(); }
   /** A carta CHAOS some da mão enquanto a regra nova é apresentada: é ela que cai na tela. */
-  holdChaos(on: boolean) { this.chaos.visible = on; }
+  holdChaos(on: boolean) {
+    if (on === this.chaos.visible) return; this.settle(); this.chaos.visible = on;
+    if (on) this.trick = gsap.timeline().fromTo(this.card.scale, { x: .01, y: .01, z: .01 }, { x: 1, y: 1, z: 1, duration: .3, ease: 'back.out(2)' }).fromTo(this.card.rotation, { y: -Math.PI * 2 }, { y: 0, duration: .4, ease: 'power2.out' }, 0);
+  }
+  /** Um truque de baralho por vez, sempre na mesma ordem. */
+  private juggle() {
+    this.settle(); const { play, card } = this, t = this.trick = gsap.timeline();
+    switch (this.nth++ % 4) {
+      case 0: // gira em pé na ponta dos dedos
+        t.to(play, { y: 7, duration: .25, ease: 'power2.out' }).to(card.rotation, { y: Math.PI * 4, duration: 1.1, ease: 'power2.inOut' }, .1).to(play, { y: 0, duration: .3, ease: 'power1.inOut' }, 1.1); break;
+      case 1: // joga para o alto, ela capota e cai na mão
+        t.to(play, { y: -9, duration: .2, ease: 'power1.inOut' }).to(play, { y: 9, duration: .1, ease: 'power2.in' }).to(card.position, { y: 71, duration: .4, ease: 'power2.out' }, .28).to(card.rotation, { x: -Math.PI * 4, duration: .8, ease: 'none' }, .28).to(play, { y: 0, duration: .3, ease: 'power1.inOut' }, .4)
+          .to(card.position, { y: 21, duration: .4, ease: 'power2.in' }, .68).to(play, { y: -8, duration: .1, ease: 'power2.out' }, 1.06).to(play, { y: 0, duration: .35, ease: 'back.out(3)' }, 1.16); break;
+      case 2: // dá a volta em torno da mão
+        t.to(play, { turn: .35, duration: .2, ease: 'power1.out' }).to(play, { turn: -Math.PI * 2, duration: .75, ease: 'power2.inOut' }).to(play, { x: 5, y: 5, duration: .35, repeat: 1, yoyo: true, ease: 'sine.inOut' }, .25); break;
+      case 3: // ameaça bater na mesa e recolhe, abanando
+        t.to(play, { y: 10, z: -4, duration: .25, ease: 'power1.out' }).to(play, { y: -12, z: 18, duration: .14, ease: 'power2.in' }).to(play, { turn: .22, duration: .09, repeat: 5, yoyo: true, ease: 'sine.inOut' }, '+=.1').to(play, { x: 0, y: 0, z: 0, duration: .35, ease: 'power2.inOut' });
+    }
+  }
+  /** Interrompe o truque e devolve a carta à mão. */
+  private settle() { this.trick?.kill(); this.trick = null; Object.assign(this.play, { x: 0, y: 0, z: 0, turn: 0 }); this.card.position.y = 21; this.card.rotation.set(0, 0, LEAN); this.card.scale.setScalar(1); }
   /** O surto de cada regra: um só, de até 2 s, e a cabeça volta ao lugar. */
   freak(e: Effect) {
     this.calm(); const { mad, core, neck, ant } = this, r = mad.rotation, p = mad.position, s = mad.scale, t = this.fit = gsap.timeline({ onComplete: () => { this.calm(); this.turn(this.aim); } }); this.turn(null);
@@ -132,10 +156,12 @@ export class Dealer extends THREE.Group {
     this.fit?.kill(); this.fit = null; for (const c of this.twins) c.removeFromParent(); this.twins = [];
     for (const g of [this.mad, this.core, this.ant]) g.rotation.set(0, 0, 0); this.mad.position.set(0, 0, 0); this.mad.scale.setScalar(1); this.neck.scale.setScalar(1); this.faces.get('TABLE_TAX')!.offset.y = 0;
   }
-  private arms() { this.free.put(this.at); this.holder.put(this.hold); this.held.rotation.set(-.3, 0, 0); this.chaos.rotation.set(-.3, -.15, 0); }
+  private arms() { this.free.put(this.at); const { hold: h, play: p, clock: c } = this; this.holder.put({ x: h.x + p.x + Math.sin(c * 1.3) * 2, y: h.y + p.y + Math.sin(c * 2.6) * 1.6, z: h.z + p.z }); this.held.rotation.set(-.3, 0, 0); this.chaos.rotation.set(-.3 + Math.sin(c * 1.9) * .06, -.15 + Math.sin(c * 1.3) * .28, p.turn + Math.sin(c * 1.7) * .09); }
   /** Respiração, braços e estática. */
   tick(ms: number) {
-    const t = ms / 1000; this.sway.position.y = NECK + 16 + Math.sin(t * 1.5) * .7; this.sway.rotation.set(-.14 + Math.sin(t * .8) * .025, TURN + Math.sin(t * .55) * .08, Math.sin(t * .7) * .025); this.arms();
+    const t = this.clock = ms / 1000; this.sway.position.y = NECK + 16 + Math.sin(t * 1.5) * .7; this.sway.rotation.set(-.14 + Math.sin(t * .8) * .025, TURN + Math.sin(t * .55) * .08, Math.sin(t * .7) * .025); this.arms();
+    if (!this.chaos.visible || this.trick?.isActive() || gsap.isTweening(this.hold)) this.next = ms + TRICK_GAP; else if (!this.next || this.next > ms + TRICK_GAP) this.next = ms + 800; else if (ms > this.next) this.juggle();
+    const other = this.face && this.wide.get(this.face); if (other) { const k = ms % 3100, map = k < 170 || (k > 260 && k < 480) ? other : this.faces.get(this.face!)!; if (this.glass.map !== map) { other.offset.copy(this.faces.get(this.face!)!.offset); this.glass.map = map; } } // de tempos em tempos a pupila fecha e a boca abre
     if (this.face === 'thinking' && ms - this.last > 80) { this.last = ms; this.noise(); }
   }
   private noise() { const g = this.snow.getContext('2d')!, c = ['metal', 'muted', 'screen']; for (let y = 0; y < 12; y++) for (let x = 0; x < 18; x++) { g.fillStyle = token(c[Math.random() * 3 | 0]); g.fillRect(x, y, 1, 1); } this.snowMap.needsUpdate = true; }

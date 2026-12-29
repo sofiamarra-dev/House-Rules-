@@ -1,6 +1,6 @@
 # House Rules: o que já existe no front
 
-Para o Leonardo. Situação em 28/12/2026.
+Para o Leonardo. Situação em 29/12/2026.
 
 O front novo está em `poker/web/`. Ele mostra a mesa de poker em 3D com 3 NPCs (Otto, Nina e Iris) e o jogador (YOU), o Dealer na cabeceira, e toca sozinho uma partida gravada, do começo ao fim e em ciclo. Ainda não está ligado a um backend real: a partida é um exemplo que nós montamos, sem IA jogando.
 
@@ -20,13 +20,13 @@ Abra o endereço que aparecer no terminal. Depois do `npm install`, não precisa
 |---|---|
 | `R` | Alterna entre replay e ao vivo |
 | `V` | Muda o nível do filtro VHS (0 a 3) |
-| `H` ou o botão `?` | Abre e fecha a lista das mãos |
+| `H` ou o botão `HOW TO PLAY` | Abre e fecha a lista das mãos |
 | `F` | Tela cheia |
 | `Space` | Pausa |
 | Mouse ou clique numa pilha de fichas | As fichas ondulam ou saltam |
 | Clique nas suas cartas | Levanta e mostra; voltam viradas em 3 s ou num segundo clique |
 
-Para ir direto a um momento da gravação, ponha o tempo em milissegundos no endereço. Exemplos: `?t=42000` (roleta e regra nova com alvo), `?t=5000` (vez do jogador), `?t=230000` (o Dealer não responde a tempo) e `?t=460000` (regra para a mesa toda).
+Para ir direto a um momento da gravação, ponha o tempo em milissegundos no endereço. Exemplos: `?t=42000` (roleta e regra nova com alvo), `?t=5000` (vez do jogador), `?t=230000` (o Dealer não responde a tempo) `?t=460000` (regra para a mesa toda), `?t=456000` (escapa) e `?t=39000&audience=0` (sai do ar). O `audience` força a audiência inicial, só para teste.
 
 ## O que mudou em relação à primeira versão
 
@@ -47,13 +47,15 @@ Do protótipo veio a lógica de comparar mãos, usada só para montar a gravaç�
 
 - **Mesa na largura toda:** o Dealer na cabeceira, as fichas de cada NPC escritas junto da pilha, as do jogador numa barra no topo (com a fatia dele do total) e as regras ativas em cartões no canto direito.
 - **Largura adaptável:** em janela mais larga que 16:9, o quadro e a mesa se alargam, sem faixas vazias dos lados (até 2,4:1). Cartas, textos e personagens não mudam de tamanho.
-- **Mesa 3D:** borda acolchoada, sombras dos personagens no tampo, cartas com espessura, fichas, pote e câmera fixa.
+- **Mesa 3D:** borda acolchoada, metade da frente mais funda (as cartas do jogador ficam longe das da mesa e o quadro fica cheio até perto do rodapé), sombras dos personagens no tampo, cartas com espessura, fichas, pote e câmera fixa.
 - **Cenário:** um cassino visto numa TV de tubo, com letreiros de naipes, caça-níqueis e luzes que piscam. Some durante a regra nova.
 - **Fichas animadas** (`scene/chips.ts`): voam da pilha ao pote nas apostas e do pote a quem ganha. O pote é um montinho de colunas retas e encostadas, cada uma na cor de quem apostou. Com o mouse em cima, a pilha ondula; com um clique, as fichas saltam e voltam.
-- **NPCs em 3D** (`scene/npc-tv.ts`): cada um com forma própria, em três tons da cor dele, e 5 expressões (`ui/npc-art.ts`).
-- **Dealer em 3D** (`scene/dealer.ts`): o desenho da Sofia com volume e braços articulados, com uma expressão para cada uma das 8 regras, além de repouso, estática, barras de cor e sem sinal. Vira a cabeça para quem tem a vez de jogar e, no fim da mão, para o jogador citado; bate a carta, distribui as cartas com o braço livre e surta de um jeito em cada regra (`freak`), quando ela chega e a cada rua.
-- **Jogador simulado:** na vez dele, os botões FOLD, CHECK/CALL, BET/RAISE e ALL IN acendem, as cartas ganham contorno, a etiqueta YOU pulsa e uma barra de 15 s esvazia. Os botões ainda não são clicáveis: as jogadas vêm da gravação e saem em 4 s. Só dá para clicar nas cartas, nas fichas e na ajuda.
+- **NPCs presos em TVs de tubo** (`scene/npc-tv.ts`): cada um é uma pessoa dentro de uma TV oca, com as mãos no vidro, nos tons da cor dele, e 5 reações (`ui/npc-art.ts`). Respiram, piscam e batem no vidro.
+- **Dealer em 3D** (`scene/dealer.ts`): o desenho da Sofia com volume e braços articulados, com uma expressão para cada uma das 8 regras, além de repouso, estática, barras de cor e sem sinal. Vira a cabeça para quem tem a vez de jogar e, no fim da mão, para o jogador citado; bate a carta, distribui as cartas com o braço livre e surta de um jeito em cada regra (`freak`), quando ela chega e a cada rua. A carta CHAOS balança na mão e, entre pausas, ele faz truques com ela (`juggle`).
+- **Jogador simulado:** na vez dele, sobe um videocassete (`ui/vcr.ts`) com as teclas FOLD, CHECK/CALL, BET/RAISE e ALL IN e 15 s correndo no visor; as cartas ganham contorno. As teclas ainda não são clicáveis: as jogadas vêm da gravação e saem em 4 s. Só dá para clicar nas cartas, nas fichas e na ajuda.
 - **Ajuda** (`ui/help.ts`): lista das mãos ao lado da mesa, que encolhe para dar lugar. Muda de ordem com as regras do Dealer e fecha sozinha em 20 s ou quando chega uma regra nova.
+- **Audiência** (`replay/audience.ts`, em teste): sobe com jogadas ousadas e desce com check e fold. O nível aparece no centro da barra do topo (`ui/audience-sign.ts`), e o cassino brilha e pisca junto. Com 100%, a cena da fuga (`scene/escape-tv.ts`, `ui/escape-show.ts`): a TV cai na frente da mesa, o jogador a quebra e sai, e a gravação espera. Com 0%, `OFF THE AIR`. A conta é só do front; se virar regra oficial do jogo, deve passar para o motor (conversar com o Yohas).
+- **Partida de 10 mãos:** o topo mostra `HAND 7/10`, calculado do número da mão, e a audiência volta a 50% a cada partida. A mesa com stacks novos depende do motor (Yohas); a gravação provisória não reinicia os stacks na mão 21.
 - **Roleta das regras** (`scene/wheel.ts`): o Dealer a gira enquanto a IA pensa e a trava com a mão na regra escolhida. Não há sorteio: ela só mostra o que veio na mensagem. Sem regra nova, apaga.
 - **Regra nova:** sequência de 4,5 s, contando a parada da roleta. A carta cai e vira, o alvo acende, a câmera se aproxima e a carta vai para o canto direito. Os 8 efeitos têm nome e ícone.
 - **Filtro VHS:** níveis 0 a 3. Os textos ficam fora do filtro.
@@ -68,7 +70,7 @@ Do protótipo veio a lógica de comparar mãos, usada só para montar a gravaç�
 - Testar a leitura no telão, a 5 metros.
 - Colocar o logo oficial da Eldorado, que ainda não recebemos. O espaço dele está vazio.
 - Tornar o jogador jogável: depende do motor e de uma mensagem do front para o backend, que não existe no formato atual. O motor também precisa contar os 15 s e, se o tempo acabar, dar CHECK, ou FOLD se houver aposta a pagar.
-- Aprovar com o Richard o que não está no dossiê: 3 NPCs + jogador, mesa sem painéis laterais, frase fixa, carta CHAOS, cenário, lista das mãos, tempo de 15 s para jogar e roleta das regras.
+- Aprovar com o Richard o que não está no dossiê: 3 NPCs + jogador, mesa sem painéis laterais, frase fixa, carta CHAOS, cenário, lista das mãos, tempo de 15 s para jogar, roleta das regras e audiência com os dois finais.
 - Mostrar a regra nova a 3 pessoas de fora e perguntar se a roleta parece sorteio. Ela não pode parecer: quem escolhe é a IA.
 
 Os números do rodapé no replay (modelo, latência) também são de exemplo, não medições.

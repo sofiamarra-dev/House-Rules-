@@ -20,7 +20,7 @@ Abra o endereço que aparecer no terminal. Depois do `npm install`, funciona sem
 |---|---|
 | `R` | Alterna entre replay e ao vivo |
 | `V` | Muda o nível do filtro VHS |
-| `H` ou o botão `?` | Lista das mãos do poker, que muda com as regras |
+| `H` ou o botão `HOW TO PLAY` | Lista das mãos do poker, que muda com as regras |
 | `F` | Tela cheia |
 | `Space` | Pausa |
 | Clique nas suas cartas | Mostra as cartas por 3 s |

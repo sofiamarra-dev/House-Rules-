@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { handOf, handOver, newAudience, nextHand, played } from '../replay/audience.ts';
 import { parseEvent, parseTape } from '../replay/events.ts';
 import { emptyState, PLAYER, reduce, toAct, TURN_TIME } from '../replay/table-state.ts';
 import { evaluate } from '../tools/evaluate.ts';
@@ -68,4 +69,14 @@ test('o que cada um pôs na mão soma o pote, inclusive com TAX', () => {
     assert.equal(s.seats.reduce((a, x) => a + x.paid, 0), s.pot, `seq ${e.seq}`); if (e.type === 'action') { assert.equal(s.pot, e.payload.pot); n++; }
   }
   assert.ok(n > 0);
+});
+
+test('audiência: fica entre 0 e 100, cansa de jogada repetida e só acaba no fim da mão', () => {
+  const act = (kind: 'all_in' | 'fold' | 'check') => ({ seat: 0, kind, amount: kind === 'all_in' ? 500 : 0, stack: kind === 'all_in' ? 0 : 500, pot: 500 });
+  const one = played(newAudience(), act('all_in')), two = played(one, act('all_in')); assert.ok(one.value > 50 && two.value - one.value < one.value - 50);
+  let low = newAudience(5); for (let i = 0; i < 9; i++) low = played(low, act('fold')); assert.equal(low.value, 0); assert.equal(low.ending, null);
+  low = handOver(low, 0, true, false); assert.equal(low.ending, 'off_air'); assert.deepEqual(nextHand(low, 5), newAudience());
+  assert.deepEqual([1, 10, 11, 27].map(handOf), [1, 10, 1, 7]); assert.equal(nextHand(newAudience(80), 21).value, 50); assert.equal(nextHand(newAudience(80), 22).value, 80);
+  assert.equal(handOver(newAudience(95), 600, true, false).ending, 'escaped'); assert.equal(handOver(newAudience(), 0, true, true).value, 50);
+  let s = emptyState(); for (const e of tape) { s = reduce(s, e); assert.ok(s.audience.value >= 0 && s.audience.value <= 100); if (e.type === 'action') assert.equal(s.audience.ending, null); }
 });

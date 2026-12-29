@@ -11,7 +11,7 @@ const OPEN_TIME = 20, ROW = 48; // s até fechar sozinho; px de cada linha
 /** Lista das mãos ao lado da mesa, que encolhe para dar lugar: nada fica coberto. Muda de ordem com as regras do Dealer. */
 export class Help {
   open = false;
-  private stage: HTMLElement; private scene: TableScene; private panel = el('box help'); private button = el('ask', '?', 'button'); private icons = el('icons');
+  private stage: HTMLElement; private scene: TableScene; private panel = el('box help'); private button = el('ask', HELP.button, 'button'); private icons = el('icons');
   private rows = HANDS.map(h => el('row', `<i></i><b>${h.name}</b><div class="minis"></div>`)); private dead: string | undefined | null = null;
   constructor(stage: HTMLElement, scene: TableScene, toggle: () => void) {
     this.stage = stage; this.scene = scene; const head = el('head', `<b>${HELP.title}</b>`), list = el('list'), acts = el('acts', HELP.actions.map(([k, v]) => `<b>${k}</b><span>${v}</span>`).join(''));

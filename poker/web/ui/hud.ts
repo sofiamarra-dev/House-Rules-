@@ -1,11 +1,14 @@
 import gsap from 'gsap';
-import { fmt, PLAYER, toAct, toCall, TURN_TIME, type TableState } from '../replay/table-state.ts';
-import { SUITS } from '../scene/cards.ts';
+import { HANDS_PER_GAME, handOf } from '../replay/audience.ts';
+import { fmt, PLAYER, toAct, toCall, type TableState } from '../replay/table-state.ts';
+import { portraitUrl } from './npc-art.ts';
 import { isHit } from '../scene/npc-tv.ts';
 import type { TableScene } from '../scene/table-scene.ts';
+import { AudienceSign } from './audience-sign.ts';
 import { icon } from './icons.ts';
-import { ACTION, clock, evidence, FRAME, handsLeft, RULE_NAME } from './texts.ts';
+import { ACTION, AUDIENCE, clock, evidence, FRAME, handsLeft, RULE_NAME } from './texts.ts';
 import { SEAT_NAMES } from './tokens.ts';
+import { Vcr } from './vcr.ts';
 
 export const el = (cls: string, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
 /** Um salto curto do texto que acabou de mudar. */
@@ -19,24 +22,25 @@ export class Hud {
   private mode = el('mode'); private hand = el('hand'); private dealer = el('dealer-status'); private rules = el('rules'); private street = el('street'); private foot = el('foot'); private pot = el('pot'); private rew = el('rew', '◀◀ REW');
   private seats = SEAT_NAMES.map((n, i) => { const e = el('seat', '<div class="name"></div><div class="last"></div>'); e.style.setProperty('--npc', `var(--npc-${n})`); e.dataset.seat = String(i); e.hidden = true; return e; });
   private stacks = SEAT_NAMES.map((_, i) => { const e = el('chips'); e.hidden = i === PLAYER; return e; }); // o do jogador fica na barra
-  private you = el('you', `<svg viewBox="0 0 100 100"><path d="${SUITS.s}"/></svg><b></b><span></span><div class="share"><i></i></div>`);
-  private kinds = [0, 1, 2, 3].map(() => el('kind')); private controls = el('box actions'); private clock = el('clock', '<i></i>'); private myTurn = false;
+  private you = el('you', `<img src="${portraitUrl()}" alt=""><b></b><span></span><div class="gauge share"><i></i></div>`);
+  private vcr = new Vcr();
   private shown = new Map<Element, { v: number }>(); private stage: HTMLElement; private columnHtml = ''; private potWas: string | number = 0;
+  private audience = new AudienceSign(); private finale = el('finale'); private ended: string | null = null;
   private hole = el('hole'); private dealerBox = el('dealer');
   constructor(stage: HTMLElement, scene: TableScene) {
-    this.stage = stage; const top = el('top'); this.rew.hidden = true;
-    top.append(el('brand', `<i>HR</i><b>${FRAME.brand}</b><small>${FRAME.tagline}</small>`), this.mode, this.dealer);
-    const frame = el('box frame'), bar = el('bar'), where = el('where'); where.append(this.hand, this.street); bar.append(this.you, where); frame.append(bar);
-    this.dealerBox.append(el('quote', FRAME.quote)); this.controls.append(...this.kinds, this.clock);
+    this.stage = stage; const top = el('status'); this.rew.hidden = true;
+    top.append(this.foot, this.dealer, this.mode); const brand = el('brand', `<i>HR</i><b>${FRAME.brand}</b><small>${FRAME.tagline}</small>`);
+    const frame = el('box frame'), bar = el('bar'), where = el('where'); where.append(this.hand, this.street); bar.append(this.you, this.audience.box, where); frame.append(brand); this.finale.style.visibility = 'hidden'; frame.append(bar);
+    this.dealerBox.append(el('quote', FRAME.quote));
     this.hole.addEventListener('pointerdown', () => scene.peek()); // clicar nas próprias cartas
-    stage.append(this.dealerBox, this.pot, ...this.stacks, ...this.seats, frame, this.hole, this.rules, this.controls, top, this.foot, this.rew);
+    stage.append(this.dealerBox, this.pot, ...this.stacks, ...this.seats, frame, this.hole, this.rules, this.vcr.box, top, this.finale, this.rew);
   }
   private count(e: Element, to: number, snap: boolean, draw: (n: number) => string = fmt) { // número contando: 400 ms
     const o = this.shown.get(e) ?? { v: to }; this.shown.set(e, o); gsap.killTweensOf(o); const put = () => { e.textContent = draw(o.v); };
     if (snap) { o.v = to; put(); } else gsap.to(o, { v: to, duration: .4, ease: 'power1.out', onUpdate: put, onComplete: put });
   }
   sync(s: TableState, snap = false) {
-    this.hand.textContent = s.hand ? `HAND ${String(s.hand).padStart(4, '0')}` : '';
+    this.hand.innerHTML = s.hand ? `<b>HAND</b> ${handOf(s.hand)}/${HANDS_PER_GAME}` : '';
     this.dealer.textContent = s.dealer.status === 'thinking' ? 'TRACKING…' : s.dealer.status === 'timeout' || s.dealer.status === 'invalid' || (s.dealer.status === 'ok' && s.dealer.intent === 'PASS') ? 'NO NEW RULE' : '';
     this.seats.forEach((e, i) => {
       const x = s.seats[i]; e.hidden = !x; if (!x) return; const [name, last] = e.children, icons = s.rules.filter(r => r.active && r.target_seat === i).map(r => icon(r.effect)).join('');
@@ -48,13 +52,13 @@ export class Hud {
     this.street.textContent = s.street; const me = s.seats[PLAYER], total = s.pot + s.seats.reduce((a, x) => a + x.stack, 0);
     this.you.hidden = !me; this.you.classList.toggle('hit', isHit(s, PLAYER)); this.you.children[1].textContent = me?.name.toUpperCase() ?? '';
     (this.you.querySelector('i') as HTMLElement).style.width = `${total ? (me?.stack ?? 0) / total * 100 : 0}%`; // fatia de todas as fichas
+    this.watch(s, snap);
     // controles do jogador, simulados: acendem na vez dele e mostram o que a gravação jogou
     const mine = s.turn?.seat === PLAYER ? s.turn : null, turn = toAct(s) === PLAYER, owed = toCall(s, PLAYER), open = !s.seats.some(x => x.bet);
     const now = [['FOLD', ''], owed ? ['CALL', fmt(owed)] : ['CHECK', ''], [open ? 'BET' : 'RAISE', ''], ['ALL IN', '']], done = mine && !turn ? { fold: 0, check: 1, call: 1, bet: 2, raise: 2, all_in: 3 }[mine.kind] : -1;
     if (mine && done > 0) now[done] = [ACTION[mine.kind], mine.amount ? fmt(mine.amount) : ''];
-    for (const e of [this.controls, this.hole, this.seats[PLAYER]]) e.classList.toggle('turn', turn);
-    if (turn !== this.myTurn) this.countdown(this.myTurn = turn);
-    this.kinds.forEach((e, i) => { e.classList.toggle('on', done === i); e.innerHTML = `<b>${now[i][0]}</b><span>${now[i][1]}</span>`; });
+    for (const e of [this.hole, this.seats[PLAYER]]) e.classList.toggle('turn', turn);
+    this.vcr.sync(turn, now, done, snap);
     this.pot.classList.toggle('notice', !!s.notice);
     if (!snap && (s.notice?.title ?? s.pot) !== this.potWas) pop(this.pot); this.potWas = s.notice?.title ?? s.pot;
     if (s.notice) { gsap.killTweensOf(this.shown.get(this.pot) ?? {}); this.shown.delete(this.pot); this.pot.innerHTML = `<small>${esc(s.notice.detail)}</small>${esc(s.notice.title)}`; }
@@ -63,10 +67,12 @@ export class Hud {
     if (html !== this.columnHtml) this.rules.innerHTML = this.columnHtml = html;
     const m = s.metrics; this.foot.textContent = m ? `MODEL ${m.model} · CALLS ${m.calls} · LATENCY ${(m.latency_ms / 1000).toFixed(1)} s · COST $${m.cost.toFixed(2)}` : '';
   }
-  /** A barra de tempo da vez do jogador: esvazia em TURN_TIME e pisca nos 5 s finais. Para junto com a pausa. */
-  private countdown(on: boolean) {
-    const bar = this.clock.firstElementChild!; gsap.killTweensOf(bar); this.clock.classList.remove('low'); if (!on) return;
-    gsap.fromTo(bar, { scaleX: 1 }, { scaleX: 0, duration: TURN_TIME, ease: 'none', onUpdate: () => { this.clock.classList.toggle('low', Number(gsap.getProperty(bar, 'scaleX')) * TURN_TIME <= 5); } });
+  /** O nível da audiência e o letreiro do OFF THE AIR. */
+  private watch(s: TableState, snap: boolean) {
+    const { value, ending } = s.audience; this.audience.show(value, snap);
+    if (ending === this.ended && !snap) return; this.ended = ending; gsap.killTweensOf(this.finale); gsap.set(this.finale, { autoAlpha: 0 }); if (ending !== 'off_air') return; // a fuga tem a cena dela (escape-show.ts)
+    this.finale.textContent = AUDIENCE[ending]; this.finale.className = `finale ${ending}`; const wait = snap ? 0 : 1.4;
+    gsap.set(this.finale, { autoAlpha: 1, delay: wait }); gsap.fromTo(this.finale, { scale: 1.4 }, { scale: 1, duration: .25, ease: 'power2.in', delay: wait }); gsap.set(this.finale, { autoAlpha: 0, delay: wait + 3.2 });
   }
   focus(target: number | null | undefined) { // undefined = nada em destaque
     this.stage.classList.toggle('dim', target !== undefined); [this.seats, this.stacks].forEach(l => l.forEach((e, i) => e.classList.toggle('focus', target === null || target === i)));
