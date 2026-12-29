@@ -35,9 +35,9 @@ export class Hud {
     this.hole.addEventListener('pointerdown', () => scene.peek()); // clicar nas próprias cartas
     stage.append(this.dealerBox, this.pot, ...this.stacks, ...this.seats, frame, this.hole, this.rules, this.vcr.box, top, this.finale, this.rew);
   }
-  private count(e: Element, to: number, snap: boolean, draw: (n: number) => string = fmt) { // número contando: 400 ms
+  private count(e: Element, to: number, snap: boolean, draw: (n: number) => string = fmt, delay = 0) { // número contando: 400 ms
     const o = this.shown.get(e) ?? { v: to }; this.shown.set(e, o); gsap.killTweensOf(o); const put = () => { e.textContent = draw(o.v); };
-    if (snap) { o.v = to; put(); } else gsap.to(o, { v: to, duration: .4, ease: 'power1.out', onUpdate: put, onComplete: put });
+    if (snap) { o.v = to; put(); } else gsap.to(o, { v: to, delay, duration: .4, ease: 'power1.out', onUpdate: put, onComplete: put });
   }
   sync(s: TableState, snap = false) {
     this.hand.innerHTML = s.hand ? `<b>HAND</b> ${handOf(s.hand)}/${HANDS_PER_GAME}` : '';
@@ -60,9 +60,10 @@ export class Hud {
     for (const e of [this.hole, this.seats[PLAYER]]) e.classList.toggle('turn', turn);
     this.vcr.sync(turn, now, done, snap);
     this.pot.classList.toggle('notice', !!s.notice);
-    if (!snap && (s.notice?.title ?? s.pot) !== this.potWas) pop(this.pot); this.potWas = s.notice?.title ?? s.pot;
+    const tax = !snap && !s.notice && s.pot !== this.potWas && s.turn == null && s.seats.some(x => x.last.startsWith('TAX')); // o pote só sobe quando as fichas da TAX chegam
+    if (!snap && !tax && (s.notice?.title ?? s.pot) !== this.potWas) pop(this.pot); this.potWas = s.notice?.title ?? s.pot;
     if (s.notice) { gsap.killTweensOf(this.shown.get(this.pot) ?? {}); this.shown.delete(this.pot); this.pot.innerHTML = `<small>${esc(s.notice.detail)}</small>${esc(s.notice.title)}`; }
-    else if (s.pot) this.count(this.pot, s.pot, snap, n => `POT ${fmt(n)}`); else this.pot.textContent = '';
+    else if (s.pot) this.count(this.pot, s.pot, snap, n => `POT ${fmt(n)}`, tax ? 1.2 : 0); else this.pot.textContent = '';
     const html = s.rules.map(r => `<div class="rule${r.active ? '' : ' waiting'}">${icon(r.effect)}<h2>${RULE_NAME[r.effect]}</h2><div class="info">${r.target_seat == null ? '' : `<b>${esc(s.seats[r.target_seat]?.name.toUpperCase() ?? '')}</b> · `}${handsLeft(r.handsLeft)}<br>${evidence(r.evidence)}</div></div>`).join('') || '<div class="none">NO RULES ACTIVE</div>';
     if (html !== this.columnHtml) this.rules.innerHTML = this.columnHtml = html;
     const m = s.metrics; this.foot.textContent = m ? `MODEL ${m.model} · CALLS ${m.calls} · LATENCY ${(m.latency_ms / 1000).toFixed(1)} s · COST $${m.cost.toFixed(2)}` : '';

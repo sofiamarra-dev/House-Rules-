@@ -102,7 +102,7 @@ Sofia: design, mesa, animação e replay (`poker/web/`). Yohas: motor, regras, N
 
 **Critério "tire a IA"**, em 30 decisões gravadas, comparadas com um Dealer aleatório e um de regras fixas: nenhum efeito passa de 35%; todo sinal citado existe no estado enviado; há decisões entre 2 ou mais sinais concorrentes; o mesmo estado com históricos diferentes gera regras diferentes em parte dos casos; Richard aponta a fita do LLM sem rótulo.
 
-**Personagem:** boneco 3D (`scene/dealer.ts`, pedido de 28/12), com rosto e colete em SVG (`ui/dealer-art.ts`), a partir do desenho da Sofia: cabeça de TV, colete vinho, terno. Não fala; a frase na borda da mesa é fixa. Rosto vindo dos dados: estática em `thinking`, sorriso ciano sem regra e, com regra, a tela escura com uma criatura sinistra por `effect` da mais recente (`ui/dealer-faces.ts`, pedido de 29/12: olho gigante, terceiro olho, caveira, rosto invertido, um dentro da boca do outro, boca costurada, olhos de moeda e olho-mira), com um tique a cada 3,1 s (pedidos da Sofia; a `intent` aparece no carimbo), barras de cor em `timeout` ou `invalid`. Vira a cabeça para quem tem a vez de jogar (28/12) e, no fim da mão, para o jogador citado; bate a carta. Distribui as cartas com o braço livre e tem um surto diferente por `effect` (28/12), quando a regra nova pousa e a cada rua em que ela está ativa. A `CHAOS` nunca fica parada na mão (29/12): balança e, a cada 2,6 s, ele faz um truque, em ordem fixa: gira, joga para o alto, dá a volta na mão e ameaça bater na mesa.
+**Personagem:** boneco 3D (`scene/dealer.ts`, pedido de 28/12), com rosto e colete em SVG (`ui/dealer-art.ts`), a partir do desenho da Sofia: cabeça de TV, colete vinho, terno. Não fala; a frase na borda da mesa é fixa. Rosto vindo dos dados: estática em `thinking`, sorriso ciano sem regra e, com regra, a tela preta com um rosto aceso por `effect` da mais recente (`ui/dealer-faces.ts`), só em ciano e creme, com traço de pincel que afina nas pontas (pedido de 29/12): olho gigante (`PLAYS OPEN`), três olhos, caveira, rosto invertido, um olho enorme e um miúdo, dentes cerrados, fichas nos olhos e olho na mira, com um tique a cada 3,1 s. Criaturas muito detalhadas e rostos chapados sobre ciano foram testados e recusados (pedidos da Sofia; a `intent` aparece no carimbo), barras de cor em `timeout` ou `invalid`. Vira a cabeça para quem tem a vez de jogar (28/12) e, no fim da mão, para o jogador citado; bate a carta. Usa luva de crupiê, com três dedos e polegar, e punho de camisa; em repouso, pose de mordomo: antebraço cruzado e dorso da mão para fora, encostado no paletó; as duas mãos são iguais e o polegar fica sempre para cima; ele segura a `CHAOS` com a palma e os três dedos atrás, as pontas dobradas na borda direita e o polegar na esquerda, sem cobrir o nome; sem a carta, a mão abre; a mão gira junto com o antebraço em todo gesto, e distribuir sai da pose de repouso e varre para o lado de quem recebe (29/12). Distribui as cartas com o braço livre e tem um surto diferente por `effect` (28/12); no `EXTRA CARD` saem duas cópias da cabeça, e a Sofia quer manter assim, só uma vez, quando a regra nova pousa (pedido de 29/12; antes repetia a cada rua). O surto dá a dica da regra (29/12): espia o alvo, a carta da mão dele vira o naipe e é riscada, a cabecinha cresce e empurra a grande, a tampa cai em cima dele, encara o alvo e bate a cabeça como caixa registradora (sem fichas voando: elas só saem na cobrança, da pilha para o pote), mira e dispara no alvo. Com a audiência em 80% ou mais ele fica biruta: treme e, a cada 4,2 s, tem um de três ataques, em ordem fixa (caixa-surpresa, pião, gargalhada), nunca em `thinking` nem no meio de um surto. A `CHAOS` nunca fica parada na mão (29/12): balança e, a cada 2,6 s, ele faz um truque, em ordem fixa: gira, joga para o alto, dá a volta na mão e ameaça bater na mesa.
 
 ## NPCs e partida
 
@@ -116,7 +116,7 @@ Sofia: design, mesa, animação e replay (`poker/web/`). Yohas: motor, regras, N
 - NPCs jogam por cálculo e personalidade, **sem LLM e sem trapaça**: só veem cartas que a regra revelou. Decisão em até 300 ms.
 - Preflop pela fórmula de Chen; do flop em diante, equity por Monte Carlo (500 a 1.000 amostras) com o mesmo avaliador do jogo. Se a regra ativa altera a avaliação (como naipe morto ou pior mão vence), equity também no preflop.
 - Depois: pot odds e posição, leitura dos adversários, personalidade e ruído.
-- Stack 2.000, blinds 10/20 fixos, no-limit, uma ação a cada 1,2 s.
+- Stack 2.000, blinds 10/20 fixos, no-limit. Entre uma ação e outra, 1,2 s mais o tempo em que o NPC pensa (pedido de 29/12, para o videocassete não subir toda hora; a decisão em si continua em até 300 ms): cerca de 1,8 s para fold, 2,2 check, 2,8 call, 3,6 bet, 3,8 raise e 4,6 all in, com até 0,9 s de variação.
 - **Vez do jogador** (pedido de 28/12): 15 s para escolher. Contorno ciano nas cartas dele e o videocassete das jogadas (`ui/vcr.ts`, pedido de 29/12, no lugar dos botões fixos). Tem a mesma borda da mesa, roxa, acolchoada e arredondada, com friso `--suit-red`, e teclas `--paper` como as cartas, para não parecer solto. Só sobe na vez dele: teclas `FOLD` (parar), `CHECK` (pausar) ou `CALL` (tocar), `BET`/`RAISE` (avançar) e `ALL IN` (avançar até o fim); o visor conta de `0:15` a zero e pisca nos 5 s finais. Escolhida a jogada, a tecla afunda em ciano, o visor mostra o nome e a fita `YOU` entra no aparelho; 1,1 s depois ele desce. Varredura e cor separada só nos desenhos; a letra, `--font-osd` em 32 e 48 px, fica nítida. Se o tempo acabar, o motor dá CHECK, ou FOLD se houver aposta a pagar; o front só mostra o tempo. Embaixo das cartas, na borda da mesa, ficam um `YOU` pequeno (24 px, sem placa) e a última jogada; a placa magenta só entra quando a regra o atinge (29/12). Enquanto ele é simulado, a jogada da gravação sai em 4 s.
 - Quem quebra volta com stack novo na mão seguinte; a partida tem 10 mãos (pedido de 29/12, para não cansar; eram 30) e depois a mesa reinicia. No topo, `HAND 7/10`; o número da mão nas mensagens não zera.
 - Cartas viradas para baixo até o showdown ou uma regra revelar. O jogador clica nas dele para olhar; elas voltam viradas em 3 s.
@@ -184,7 +184,7 @@ Assentos: `--npc-you`, `--npc-otto`, `--npc-nina`, `--npc-iris`. Tokens em `poke
 - Cantos: carta 10% da largura, painel 24 px, TV 26, carta da regra 30.
 - Bordas: painel 2 px, carta e TV 8, carta da regra 10.
 - Sombra dura, sem desfoque: `8px 8px 0 rgba(0,0,0,.55)`. Carta da regra: `20px 24px 0` magenta.
-- Ícones dos efeitos: SVG 100×100, sem preenchimento, traço 7, pontas redondas. Âmbar no cartão da regra, `--ink` sobre a carta âmbar.
+- Ícones dos efeitos (`ui/icons.ts`, refeitos em 29/12 a pedido da Sofia): grade de 100×100, formas cheias e traço 7, lisos. Mostram a regra com cartas e fichas; coroa é sempre quem ganha: olho sobre duas cartas abertas, duas cartas e uma com mais, carta com naipe riscado, 2 coroado entre ás e rei, par coroado sobre cinco cartas do mesmo naipe, aposta que bate no teto, ficha que vai para o pote, jogador na mira com recompensa. Na carta da regra e na roleta têm imagem de fita (cor separada em `--suit-red` e `--cyan`, faixa fora do lugar); pequenos, ficam limpos. Âmbar no cartão da regra, `--ink` sobre a carta âmbar. Pixel art foi testado e recusado: destoava do jogo.
 
 ### Posições (em 1920×1080; em tela mais larga, as margens laterais se mantêm)
 
@@ -201,7 +201,7 @@ Assentos: `--npc-you`, `--npc-otto`, `--npc-nina`, `--npc-iris`. Tokens em `poke
 
 **Ajuda** (`ui/help.ts`, pedido de 28/12, em teste): botão `HOW TO PLAY` na barra do topo (era `?`, trocado em 29/12) ou `H`. A mesa encolhe e vai para a direita, e a lista das mãos entra à esquerda (24, 152, 440 de largura), sem cobrir nada. A ordem segue `SMALL_IS_BIG` e `UPSIDE_DOWN`; o naipe do `DEAD_SUIT` escurece. O jogo não para; fecha com outro clique, em 20 s ou quando chega regra nova.
 
-**3D leve:** câmera fixa, que só se move na regra nova, aproximando do alvo. A metade da frente da mesa é mais funda (`FRONT`, 1,26; pedido de 29/12): enche o quadro até perto do rodapé e afasta as cartas do jogador das da mesa; na vez dele, o videocassete sobe por cima da borda. Otto e Iris ficam espelhados, um pouco abaixo do meio da mesa, para a Nina ter espaço; as cartas dos NPCs ficam retas, de frente para o dono (`TURN`), fechadas ou abertas, nunca viradas para o público (pedido da Sofia); as fichas ficam na frente das cartas, sem tocar a borda, em fileira reta, com o número embaixo, e cada nome fica no centro da sua TV. Mesa com borda acolchoada e luz de trás, para os personagens fazerem sombra no tampo. NPCs são **pessoas presas numa TV de tubo** (`scene/npc-tv.ts`, pedido de 29/12): TV oca num pedestal, em tons chapados da cor do assento, com quarto, pessoa, mãos no vidro e reflexo em profundidades diferentes, desenhados em SVG (`ui/npc-art.ts`). Otto: boina e barba; Nina: cabelo repicado e argola; Iris: óculos redondos e cabelo comprido. Viram o rosto, e um pouco a TV, para quem tem a vez de jogar; sem ninguém jogando, olham para os lados. Esmurram o vidro quando a regra os atinge, comemoram, escorregam as mãos ao perder e se apagam no fold. O Dealer usa as mesmas peças (`scene/toon.ts`). Sentam do lado de fora da mesa, virados para ela, e nunca tocam a borda. Sem física, sem câmera livre.
+**3D leve:** câmera fixa, que só se move na regra nova, aproximando do alvo. A metade da frente da mesa é mais funda (`FRONT`, 1,26; pedido de 29/12): enche o quadro até perto do rodapé e afasta as cartas do jogador das da mesa; na vez dele, o videocassete sobe por cima da borda. Cada jogador tem uma área própria: TV, cartas, fichas e valor, nesta ordem, da borda para o centro. Otto e Iris ficam espelhados, um pouco abaixo do meio da mesa, para a Nina ter espaço; as cartas da mesa ficam no centro exato, com 3, 4 ou 5 cartas; a TV inclina no próprio eixo, para não parecer torta; as cartas dos NPCs ficam retas, de frente para o dono (`TURN`), fechadas ou abertas, nunca viradas para o público (pedido da Sofia); as fichas ficam na frente das cartas, sem tocar a borda, em fileira reta, com o número embaixo, e cada nome fica no centro da sua TV. Mesa com borda acolchoada e luz de trás, para os personagens fazerem sombra no tampo. NPCs são **pessoas presas numa TV de tubo** (`scene/npc-tv.ts`, pedido de 29/12): TV oca num pedestal, em tons chapados da cor do assento, com quarto, pessoa, mãos no vidro e reflexo em profundidades diferentes, desenhados em SVG (`ui/npc-art.ts`). Otto: boina e barba; Nina: cabelo repicado e argola; Iris: óculos redondos e cabelo comprido. Viram o rosto, e um pouco a TV, para quem tem a vez de jogar; sem ninguém jogando, olham para os lados. Esmurram o vidro quando a regra os atinge, comemoram, escorregam as mãos ao perder e se apagam no fold. O Dealer usa as mesmas peças (`scene/toon.ts`). Sentam do lado de fora da mesa, virados para ela, e nunca tocam a borda. Otto e Iris ficam um pouco mais altos e afastados (`LIFT` e `GAP`), para a TV não encostar na borda nem na tela. Sem física, sem câmera livre.
 
 **Audiência** (`replay/audience.ts`, pedido de 29/12, em teste): o objetivo do jogador é dar audiência ao programa para escapar. Vai de 0 a 100 e começa em 50; na tela não há número: no centro da barra do topo fica `AUDIENCE` e uma barra (`ui/audience-sign.ts`) com três zonas, `LOW` em `--suit-red`, `MID` em `--paper` e `HIGH` em `--ok`, acesa até o valor, com a palavra da zona ao lado, na cor dela, com uma seta que marca o ponto e outra que aparece por 2 s quando ela sobe ou cai. O front calcula com as jogadas que já chegam; o formato das mensagens não mudou. Medidor de ponteiro e plateia foram testados e recusados pela Sofia: roubavam a cena da mesa.
 
@@ -209,9 +209,9 @@ Assentos: `--npc-you`, `--npc-otto`, `--npc-nina`, `--npc-iris`. Tokens em `poke
 - **Cena da fuga** (`scene/escape-tv.ts` e `ui/escape-show.ts`), só quando a audiência chega a 100%; não há TV do jogador na tela no resto do jogo (pedido da Sofia). 1,4 s depois do vencedor da mão, a mesa escurece e o jogo espera 8,8 s: a TV violeta (`--npc-vera`) cai na frente da mesa; ele encara com raiva; o primeiro soco trinca o vidro e o segundo quebra; saem o braço e o tronco, em 3D; a TV incha e estoura; ele cai de pé ao lado, comemora e salta para fora da tela.
 - **Dois finais**, só no fim da mão: com 100%, a cena da fuga e `YOU ESCAPED`; com 0%, falha de imagem, cassino apagado e o letreiro `OFF THE AIR`. A mão seguinte abre outro episódio, em 50%; partida nova e mesa nova também.
 - **Cenário:** o brilho acompanha a audiência e as luzes trocam de 1,5 s (0%) a 0,3 s (100%), nunca mais rápido que isso.
-- Teste pelo endereço: `?t=39000&audience=0` (fora do ar) e `?t=456000` (escapa).
+- Teste pelo endereço: `?t=70000&audience=0` (fora do ar) e `?t=784500` (escapa).
 
-**Pote** (pedido de 28/12): um montinho de colunas retas e encostadas, uma cor por coluna, na cor de quem apostou. Sem misturar cores nem entortar.
+**Pote** (pedido de 28/12): um montinho de colunas retas e encostadas, uma cor por coluna, na cor de quem apostou. Sem misturar cores nem entortar. As fichas do jogador são creme com listras e naipe em violeta (`--npc-vera`), como uma ficha branca de cassino.
 
 ### Movimento (GSAP)
 
@@ -230,28 +230,31 @@ Assentos: `--npc-you`, `--npc-otto`, `--npc-nina`, `--npc-iris`. Tokens em `poke
 | Truque com a carta `CHAOS` | até 1,5 s, 2,6 s de pausa | varia por truque |
 | Cena da fuga | 8,8 s | roteiro em `escape-tv.ts` |
 | Ficha voa (aposta ao pote, pote ao vencedor) | 500 ms, 55 ms entre fichas | arco |
+| Cobrança da `TAX` (pedido de 29/12): o Dealer aponta para o alvo e 4 fichas saem da pilha dele para o pote, uma por vez, maiores e mais alto | 2 s; 800 ms por ficha, 160 ms entre elas | arco |
+| Carta da mesa com o mouse em cima (pedido de 29/12) | levanta, inclina e flutua; volta ao sair | mola |
 | Ficha com o mouse em cima, ou clicada | ondula; salta por 1 s | arco |
 
 **Regra nova:** 0,0 s jogo pausa e a roleta freia; 0,75 s o Dealer trava a roleta na regra e a fatia acende; 1,0 s tracking falha; 1,4 s carta cai e vira; 2,0 s nome enorme, alvo acende e o resto escurece; 3,0 s carimbo e número que motivou; 4,5 s carta voa para o canto direito e o jogo retoma.
 
-**Roleta das regras** (`scene/wheel.ts`, pedido de 28/12, em teste): 8 fatias, uma por efeito, atrás do Dealer. **Nunca sorteia:** ele a puxa em `thinking`, ela gira enquanto a IA pensa e para no efeito que veio em `rule_announced`, travada pela mão dele. Em `timeout`, `invalid` ou `PASS`, perde força e apaga. A fatia escolhida é a única em âmbar.
+**Roleta das regras** (`scene/wheel.ts`, pedido de 28/12, em teste): 8 fatias, uma por efeito, atrás do Dealer. **Nunca sorteia:** ele a puxa em `thinking`, ela gira enquanto a IA pensa e para no efeito que veio em `rule_announced`, travada pela mão dele. Em `timeout`, `invalid` ou `PASS`, perde força e apaga. A fatia escolhida é a única em âmbar. Visual refeito em 29/12: em cada fatia, uma TV de tubo passa o símbolo da regra; naipes em neon por dentro, medalhões nas divisas, aro com 40 lâmpadas redondas.
 
 ### Filtro VHS
 
-O texto nunca passa pelo filtro. Padrão: nível 2.
+O texto nunca passa pelo filtro. Padrão: nível 2. A tecla `V` alterna os níveis e guarda o escolhido no navegador (`localStorage`).
 
 | Nível | Varredura | Ruído | Separação de cor | Extra |
 |---|---|---|---|---|
 | 0 | desligada | desligado | 0 px | nenhum |
 | 1 | 0,10 | 0,03 | 1 px | nenhum |
 | 2 | 0,18 | 0,06 | 2 px | bordas escurecidas |
-| 3 | 0,28 | 0,10 | 4 px | tela curvada |
+| 3 (suavizado em 29/12; era 0,28, 0,10 e 4 px) | 0,22 | 0,08 | 2,8 px | bordas escurecidas e tela curvada |
 
 ### Textos da tela
 
 - Modo: `● LIVE` · `▶ REPLAY 0:12:44` · `◀◀ REW` · `❚❚ PAUSE`
 - Mão: `HAND 7/10` · `POT 1,240` · `VERA WINS 1,240` + nome da mão
 - Ações: `FOLD` · `CHECK` · `CALL 40` · `BET 120` · `RAISE 300` · `ALL IN`
+- Cobrança: `TAX 40`, no lugar da última jogada de quem pagou
 - Regra: `NEW RULE` · `VERA` · `2 HANDS LEFT` · `NO RULES ACTIVE`
 - Carimbo: `PUNISH LEADER` · `RESCUE SHORT` · `EXPOSE` · `RAISE STAKES` · `COOL DOWN`
 - Dealer: `TRACKING…` · `NO NEW RULE` · `NO SIGNAL`

@@ -19,14 +19,15 @@ Abra o endereço que aparecer no terminal. Depois do `npm install`, não precisa
 | Tecla | O que faz |
 |---|---|
 | `R` | Alterna entre replay e ao vivo |
-| `V` | Muda o nível do filtro VHS (0 a 3) |
+| `V` | Muda o nível do filtro VHS (0 a 3) e guarda o escolhido no navegador |
 | `H` ou o botão `HOW TO PLAY` | Abre e fecha a lista das mãos |
 | `F` | Tela cheia |
 | `Space` | Pausa |
 | Mouse ou clique numa pilha de fichas | As fichas ondulam ou saltam |
+| Mouse numa carta da mesa | A carta levanta, inclina e flutua |
 | Clique nas suas cartas | Levanta e mostra; voltam viradas em 3 s ou num segundo clique |
 
-Para ir direto a um momento da gravação, ponha o tempo em milissegundos no endereço. Exemplos: `?t=42000` (roleta e regra nova com alvo), `?t=5000` (vez do jogador), `?t=230000` (o Dealer não responde a tempo) `?t=460000` (regra para a mesa toda), `?t=456000` (escapa) e `?t=39000&audience=0` (sai do ar). O `audience` força a audiência inicial, só para teste.
+Para ir direto a um momento da gravação, ponha o tempo em milissegundos no endereço. Exemplos: `?t=73000` (roleta e regra nova com alvo), `?t=11500` (vez do jogador), `?t=386000` (o Dealer não responde a tempo) `?t=788500` (regra para a mesa toda), `?t=784500` (escapa) e `?t=70000&audience=0` (sai do ar). O `audience` força a audiência inicial, só para teste.
 
 ## O que mudou em relação à primeira versão
 
@@ -56,8 +57,10 @@ Do protótipo veio a lógica de comparar mãos, usada só para montar a gravaç�
 - **Ajuda** (`ui/help.ts`): lista das mãos ao lado da mesa, que encolhe para dar lugar. Muda de ordem com as regras do Dealer e fecha sozinha em 20 s ou quando chega uma regra nova.
 - **Audiência** (`replay/audience.ts`, em teste): sobe com jogadas ousadas e desce com check e fold. O nível aparece no centro da barra do topo (`ui/audience-sign.ts`), e o cassino brilha e pisca junto. Com 100%, a cena da fuga (`scene/escape-tv.ts`, `ui/escape-show.ts`): a TV cai na frente da mesa, o jogador a quebra e sai, e a gravação espera. Com 0%, `OFF THE AIR`. A conta é só do front; se virar regra oficial do jogo, deve passar para o motor (conversar com o Yohas).
 - **Partida de 10 mãos:** o topo mostra `HAND 7/10`, calculado do número da mão, e a audiência volta a 50% a cada partida. A mesa com stacks novos depende do motor (Yohas); a gravação provisória não reinicia os stacks na mão 21.
-- **Roleta das regras** (`scene/wheel.ts`): o Dealer a gira enquanto a IA pensa e a trava com a mão na regra escolhida. Não há sorteio: ela só mostra o que veio na mensagem. Sem regra nova, apaga.
-- **Regra nova:** sequência de 4,5 s, contando a parada da roleta. A carta cai e vira, o alvo acende, a câmera se aproxima e a carta vai para o canto direito. Os 8 efeitos têm nome e ícone.
+- **Roleta das regras** (`scene/wheel.ts`): o Dealer a gira enquanto a IA pensa e a trava com a mão na regra escolhida. Não há sorteio: ela só mostra o que veio na mensagem. Sem regra nova, apaga. Cada fatia é uma TV de tubo com o símbolo da regra em imagem de fita.
+- **Regra nova:** sequência de 4,5 s, contando a parada da roleta. A carta cai e vira, o alvo acende, a câmera se aproxima e a carta vai para o canto direito. Os 8 efeitos têm nome e ícone (`ui/icons.ts`), que mostra a regra com cartas e fichas.
+- **Animações do Dealer:** cada regra tem um surto que dá a dica do que ela faz, uma vez, quando é escolhida. Com a audiência em 80% ou mais, ele fica biruta.
+- **Cobrança da TAX:** o Dealer aponta para quem paga, as fichas saem da pilha para o pote e aparece `TAX 40` junto do nome. A taxa vai para o pote, nunca para o Dealer.
 - **Filtro VHS:** níveis 0 a 3. Os textos ficam fora do filtro.
 - **Replay:** lê o arquivo de gravação e recomeça no fim, sem backend.
 - **Textos:** topo, cartões de regras e rodapé com modelo, chamadas, latência e custo.
@@ -89,6 +92,7 @@ O dossiê deixa estes pontos em aberto. O front já assume uma resposta para cad
 8. **DEAD SUIT:** a lista oficial de textos não diz como mostrar qual naipe morreu. Hoje as cartas desse naipe só ficam escuras.
 9. **PAIRS BEAT FLUSHES:** par passa a valer mais que trinca. O avaliador que monta a gravação deixa quem tem trinca contar como par e subir; o motor precisa decidir se é assim.
 10. **Pote por jogador:** o front soma os blinds, o `amount` de cada ação e o que sumir de um stack num `table_snapshot` no meio da mão (TAX).
+11. **Ritmo dos NPCs:** a gravação dá de 3 a 6 s entre as ações deles, para o videocassete não subir toda hora. No jogo ao vivo quem espera é o motor: ele precisa seguir os tempos do `CLAUDE.md` antes de mandar cada ação.
 
 ## Onde fica cada coisa
 

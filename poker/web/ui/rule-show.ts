@@ -14,7 +14,7 @@ export class RuleShow {
   constructor(stage: HTMLElement, scene: TableScene, hud: Hud) { this.scene = scene; this.hud = hud; stage.append(this.box); }
   play(r: RuleInfo, targetName: string | null, onLand: () => void): Promise<void> {
     this.cancel();
-    this.box.innerHTML = `<div class="rule-card"><div class="flip"><div class="side">${icon(r.effect)}</div><div class="side back"><span>CHAOS</span></div></div></div>
+    this.box.innerHTML = `<div class="rule-card"><div class="flip"><div class="side">${icon(r.effect, true)}</div><div class="side back"><span>CHAOS</span></div></div></div>
       <div class="words"><div class="kicker">NEW RULE${targetName ? ` · <b>${esc(targetName.toUpperCase())}</b>` : ''}</div><h1>${RULE_NAME[r.effect].split(' ').join('<br>')}</h1><div class="stamp">${STAMP[r.intent]}</div><div class="why">${evidence(r.evidence)}</div></div>`;
     const q = (s: string) => this.box.querySelector(s)!, card = q('.rule-card'), scene = this.scene;
     gsap.set(card, { y: -900 }); gsap.set(q('.flip'), { rotationY: 180 }); gsap.set([q('.words'), q('.stamp'), q('.why')], { autoAlpha: 0 });
@@ -30,7 +30,7 @@ export class RuleShow {
         .call(() => scene.release(), [], 3.2)
         .set(q('.words'), { autoAlpha: 0 }, 3.5).call(() => { this.hud.focus(undefined); onLand(); resolve(); }, [], 3.5)
         .to(card, { x: () => scene.width / 2 - 206, y: 258 - 540, scale: .28, duration: .3, ease: 'power2.in' }, 3.5)
-        .set(card, { autoAlpha: 0 }, 3.8).call(() => { scene.holdChaos(true); scene.dealer.freak(r.effect); }, [], 3.8);
+        .set(card, { autoAlpha: 0 }, 3.8).call(() => { scene.holdChaos(true); scene.hint(r); }, [], 3.8);
       // antes da carta: a roleta para na regra escolhida e o rosto muda
       this.tl = gsap.timeline().call(() => scene.lock(r.effect), [], .001).call(() => scene.dealer.setFace(r.effect), [], BRAKE).add(show, WHEEL);
     });

@@ -4,7 +4,7 @@ import { token } from './tokens.ts';
 
 export type Face = 'idle' | 'thinking' | 'bars' | 'no_signal' | Effect;
 // O rosto e o peito do Dealer da Sofia em SVG. Viram textura no corpo 3D (scene/dealer.ts).
-// Sem regra, o sorriso do desenho dela: tinta sobre a tela ciano. Com regra, as criaturas no escuro de dealer-faces.ts. Coordenadas com o centro da tela em 0,0 (±31 × ±19).
+// Sem regra, o sorriso do desenho dela: tinta sobre a tela ciano. Com regra, os rostos no escuro de dealer-faces.ts. Coordenadas com o centro da tela em 0,0 (±31 × ±19).
 const ink = (d: string) => `<path d="${d}" fill="var(--ink)" stroke="none"/>`, lit = (d: string) => `<path d="${d}" fill="var(--cyan)" stroke="none"/>`;
 const flip = (s: string) => `<g transform="scale(-1 1)">${s}</g>`, both = (s: string) => s + flip(s);
 const EVIL = ink('M-28 -15L-5 -6Q-7 3 -16 3Q-26 2 -28 -15Z') + lit('M-15 -7Q-12 -3 -15 1Q-18 -3 -15 -7Z'); // olho esquerdo, com pupila em fenda

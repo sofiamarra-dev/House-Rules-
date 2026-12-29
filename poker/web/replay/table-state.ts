@@ -40,6 +40,9 @@ export const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 const actionText = (a: Payloads['action']) =>
   a.kind === 'fold' || a.kind === 'check' ? a.kind.toUpperCase() : a.kind === 'all_in' ? 'ALL IN' : `${a.kind.toUpperCase()} ${fmt(a.amount)}`;
 
+/** Quem acabou de pagar a TAX: o stack caiu no meio da mão sem que houvesse aposta. -1 se ninguém. */
+export const taxed = (was: TableState | null, s: TableState) => !was || was.hand !== s.hand || s.notice ? -1 : s.seats.findIndex((x, i) => was.seats[i] && x.paid > was.seats[i].paid && x.bet === was.seats[i].bet);
+
 export function reduce(s: TableState, e: GameEvent): TableState {
   const seat = (id: number | undefined, change: Partial<Seat> | ((x: Seat) => Partial<Seat>)) =>
     s.seats.map(x => x.seat === id ? { ...x, ...(typeof change === 'function' ? change(x) : change) } : x);
@@ -53,7 +56,7 @@ export function reduce(s: TableState, e: GameEvent): TableState {
       const tax = (n: { seat: number; stack: number }) => s.hand && !s.notice ? Math.max(0, (s.seats.find(o => o.seat === n.seat)?.stack ?? n.stack) - n.stack) : 0;
       return {
         ...s, audience: fresh ? newAudience() : s.audience /* mesa nova, episódio novo */, button: p.button, pot: s.pot + p.seats.reduce((a, n) => a + tax(n), 0),
-        seats: p.seats.map(n => ({ cards: [], folded: false, last: '', bet: 0, acted: false, result: null, ...s.seats.find(o => o.seat === n.seat), ...n, paid: (s.seats.find(o => o.seat === n.seat)?.paid ?? 0) + tax(n) })),
+        seats: p.seats.map(n => ({ cards: [], folded: false, last: '', bet: 0, acted: false, result: null, ...s.seats.find(o => o.seat === n.seat), ...n, paid: (s.seats.find(o => o.seat === n.seat)?.paid ?? 0) + tax(n), ...(tax(n) ? { last: `TAX ${fmt(tax(n))}` } : {}) })),
         rules: p.active_rules.map(({ hands_left, ...r }) => ({ ...r, handsLeft: hands_left, active: true }))
           .concat(s.rules.filter(r => !r.active && !p.active_rules.some(a => a.rule_id === r.rule_id))),
         notice: fresh ? { title: 'NEW TABLE', detail: '' } : back.length ? { title: back.map(b => `${b.name.toUpperCase()} ${b.name === 'You' ? 'ARE' : 'IS'} BACK`).join(' · '), detail: '' } : s.notice,

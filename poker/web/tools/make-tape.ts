@@ -9,6 +9,8 @@ const SEED = Number(process.argv[2] ?? 145), dry = process.argv.includes('--dry'
 let seed = SEED;
 const rng = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const BB = 20, TOTAL = 8000, PLAYER = 0, N = 4, THINK = 2800; // THINK: ms a mais que o jogador simulado leva para escolher. O assento 0 é o jogador
+/** Quanto um NPC pensa antes de cada jogada, em ms: passar é rápido, arriscar demora. Dá respiro entre uma vez do jogador e outra. */
+const PONDER = { fold: 1800, check: 2200, call: 2800, bet: 3600, raise: 3800, all_in: 4600 };
 // começa no meio de uma sessão, para já haver líder e stack curto
 const seats = [['You', 2300], ['Otto', 3300], ['Nina', 2000], ['Iris', 400]].map(([name, stack], seat) =>
   ({ seat, name: name as string, stack: stack as number, hole: [] as string[], folded: false, bet: 0, folds: 0, bluffs: name === 'Nina' ? 2 : 0 }));
@@ -68,7 +70,7 @@ function betting(first: number, preflop: boolean, heat: number) {
     }
     if (kind === 'fold') { s.folded = true; if (preflop) s.folds++; } else { if (amount) s.folds = 0; pay(s, amount); }
     if (live('BET_LID')?.target_seat === i && amount - toCall > before / 2) throw new Error('BET LIMIT furado');
-    if (i === PLAYER) t += THINK;
+    t += i === PLAYER ? THINK : PONDER[kind] + lines.length * 377 % 900; // sem usar o sorteio, para as jogadas não mudarem
     emit('action', { seat: i, kind, amount, stack: s.stack, pot }, 1200);
   }
 }

@@ -1,7 +1,7 @@
 import gsap from 'gsap';
 import * as THREE from 'three';
 import { Vhs } from '../fx/vhs.ts';
-import { PLAYER, toAct, type TableState } from '../replay/table-state.ts';
+import { PLAYER, taxed, toAct, type TableState } from '../replay/table-state.ts';
 import type { Effect } from '../replay/events.ts';
 import type { Face } from '../ui/dealer-art.ts';
 import { SEAT_NAMES, token } from '../ui/tokens.ts';
@@ -14,9 +14,9 @@ import { EscapeTv } from './escape-tv.ts';
 import { isHit, lookOf, NpcTv } from './npc-tv.ts';
 
 // sentido horário a partir do jogador, que fica embaixo e não tem TV: YOU, Otto, Nina, Iris. O Dealer fica na cabeceira
-const SEATS_AT = [[0, 4.22], [-7.2, .75], [-5.6, -3.2], [7.2, .75]];
-const HOLES_AT = [[0, 2.87], [-5.3, .35], [-4.75, -1.6], [5.3, .35]];
-const CHIPS_AT = [[1.9, 2.82], [-5.2, 2.3], [-3.25, -2.1], [5.2, 2.3]];
+const SEATS_AT = [[0, 4.22], [-7.4, 1.1], [-5.6, -3.2], [7.4, 1.1]];
+const HOLES_AT = [[0, 2.87], [-5.3, .5], [-4.7, -1.5], [5.3, .5]];
+const CHIPS_AT = [[1.9, 2.82], [-4.55, 2.55], [-2.95, -1.75], [4.55, 2.55]];
 /** Giro das cartas, fechadas ou abertas: retas, de frente para o dono, nunca para o público. */
 const TURN = [0, -Math.PI / 2, Math.PI, Math.PI / 2];
 const HEAD = new THREE.Vector3(0, .2, -3.7); // borda da mesa na frente do Dealer, onde fica a frase
@@ -31,7 +31,7 @@ const ASIDE = { panel: 488, y: 620 };
 /** A TV da fuga: centro, em px do quadro (x a partir do meio), tamanho e distância da câmera, na frente da mesa. */
 const ESCAPE = { x: -150, y: 470, size: 1, depth: 7 }, REVEAL = 1.4; // REVEAL: s entre o fim da mão e o OFF THE AIR
 /** Quanto a mesa se alarga além da forma base, em 16:9. Em telas mais largas, cresce na mesma proporção. */
-const SPREAD = .94;
+const SPREAD = .94, WIDE = 1.95; // WIDE: largura da mesa em relação à profundidade; deixa um vão até as TVs dos lados
 /** Quanto a metade da frente da mesa se alonga na direção do jogador: afasta as cartas dele das da mesa e enche o quadro. */
 const FRONT = 1.26, nearer = (z: number) => z > 0 ? z * FRONT : z;
 
@@ -43,7 +43,7 @@ export class TableScene {
   private renderer: THREE.WebGLRenderer; private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(2 * Math.atan(Math.tan(39.6 * Math.PI / 360) * VIEW.h / 876 / ZOOM) * 180 / Math.PI, VIEW.w / VIEW.h, .1, 80); private aim = LOOK.clone(); private shake = { x: 0 };
   private sets: THREE.Texture[] = []; private plain = new THREE.Color(token('ink'));
-  private tvs = SEAT_NAMES.map((n, i) => i === PLAYER ? null : new NpcTv(n)); private escapeTv = new EscapeTv(); private crowd = { v: .5 }; private lamps = 0; private lampAt = 0; readonly dealer = new Dealer(); private wheel = new Wheel(HOME, LOOK); peeking = false;
+  private tvs = SEAT_NAMES.map((n, i) => i === PLAYER ? null : new NpcTv(n)); private escapeTv = new EscapeTv(); private crowd = { v: .5 }; private lamps = 0; private cardAt = 0; private lampAt = 0; readonly dealer = new Dealer(); private wheel = new Wheel(HOME, LOOK); peeking = false;
   private holes: Card[][] = SEATS_AT.map(() => []); private board: Card[] = []; private chips = new Chips(SEAT_NAMES.map(n => `npc-${n}`)); private chipsOf: Amounts | null = null;
   private masks: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>[] = []; private side = { v: 0 }; // 0 = mesa inteira; 1 = mesa encolhida, com o painel de ajuda à esquerda
   private lights: { l: THREE.Light; full: number }[] = []; private dim = { v: 1 }; private focus: number[] | null = null; private state: TableState | null = null;
@@ -72,8 +72,8 @@ export class TableScene {
   resize(width: number) {
     if (width === this.width) return; this.width = width; VIEW.w = width - 2 * VIEW.x;
     const k = this.spread = SPREAD * (VIEW.w - 40) / 1820 / ZOOM, apart = (at: number[][]) => at.map(([x, z], i) => [i === PLAYER ? x : x * k, z]);
-    const rim = [3.52 * 2.05 * k + .46, 3.98];
-    this.seats = apart(SEATS_AT).map(([x, z], i) => { const tv = this.tvs[i]; if (!tv) return new THREE.Vector3(x, 1.12, z); tv.sit(x, z, rim[0], rim[1], FRONT); return tv.position.clone().setY(1.12); }); this.holesAt = apart(HOLES_AT); this.chipsAt = apart(CHIPS_AT); this.chips.place(this.chipsAt, [2.45, -.8]);
+    const rim = [3.52 * WIDE * k + .46, 3.98];
+    this.seats = apart(SEATS_AT).map(([x, z], i) => { const tv = this.tvs[i]; if (!tv) return new THREE.Vector3(x, 1.12, z); tv.sit(x, z, rim[0], rim[1], FRONT); return tv.position.clone().setY(1.12); }); this.holesAt = apart(HOLES_AT); this.chipsAt = apart(CHIPS_AT); this.chips.place(this.chipsAt, [2.3, -.95]);
     { // px do quadro → ponto na frente da câmera parada; ali um plano paralelo à tela não entorta
       const view = new THREE.PerspectiveCamera(); view.position.copy(HOME); view.lookAt(LOOK); const px = 2 * Math.tan(this.camera.fov * Math.PI / 360) * ESCAPE.depth / VIEW.h;
       this.escapeTv.stand(new THREE.Vector3(ESCAPE.x * px, (VIEW.y + DROP + VIEW.h / 2 - ESCAPE.y) * px, -ESCAPE.depth).applyQuaternion(view.quaternion).add(HOME), view.quaternion, ESCAPE.size);
@@ -89,7 +89,7 @@ export class TableScene {
   }
   private buildTable() {
     for (const o of this.table.children as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>[]) { o.geometry.dispose(); for (const m of [o.material].flat()) { (m as THREE.MeshLambertMaterial).map?.dispose(); m.dispose(); } }
-    this.table.clear(); const wide = 2.05 * this.spread;
+    this.table.clear(); const wide = WIDE * this.spread;
     const g = document.createElement('canvas'); g.width = g.height = 512; const c = g.getContext('2d')!, grad = c.createRadialGradient(256, 256, 20, 256, 256, 256);
     grad.addColorStop(0, token('felt-in')); grad.addColorStop(1, token('felt-out')); c.fillStyle = grad; c.fillRect(0, 0, 512, 512);
     const felt = new THREE.CanvasTexture(g); felt.colorSpace = THREE.SRGBColorSpace;
@@ -108,16 +108,18 @@ export class TableScene {
   sync(s: TableState, snap = false) {
     const old = this.state; this.state = s; const cardTime = snap ? 0 : .3;
     if (!old || old.hand !== s.hand) { this.peeking = false; gsap.killTweensOf(this.hidePeek); [...this.holes.flat(), ...this.board].forEach(c => { gsap.killTweensOf([c.position, c.rotation, c.scale]); c.dispose(); }); this.holes = SEATS_AT.map(() => []); this.board = []; }
-    this.place(s, cardTime); this.watch(s, snap, old?.audience.ending ?? null); this.faces();
+    const payer = snap ? -1 : taxed(old, s); if (payer >= 0) this.dealer.charge(this.seats[payer]);
+    this.place(s, cardTime, payer); this.watch(s, snap, old?.audience.ending ?? null); this.faces();
     const d = s.dealer, f: Face = d.status === 'thinking' ? 'thinking' : d.status === 'timeout' || d.status === 'invalid' ? 'bars' : s.rules.at(-1)?.effect ?? 'idle' /* a regra mais recente manda no rosto */;
-    const rule = s.rules.at(-1); if (!snap && rule?.active && old?.hand === s.hand && s.board.length > old.board.length) this.dealer.freak(rule.effect); // lembra a regra a cada rua
     // a roleta gira enquanto a IA pensa; quem a faz parar numa regra é lock(), na apresentação
     if (d.status === 'thinking') { if (this.wheel.spin() && !snap) this.dealer.pull(); } else if (!s.notice) this.wheel.rest(); else if (d.status !== 'ok' || d.intent === 'PASS') { if (d.status !== 'idle' && old?.dealer !== d) this.wheel.off(); }
     this.dealer.setFace(f); const eye = s.notice ? d.focus : toAct(s); this.dealer.look(eye == null ? null : this.seats[eye]); for (const tv of this.tvs) tv?.watch(eye == null ? null : this.seats[eye]); // na mão, quem tem a vez; no fim dela, o jogador citado
   }
+  /** O surto do Dealer que encena a regra, uma vez, quando ela é escolhida. */
+  hint(r: { effect: Effect; target_seat: number | null; suit?: string }) { const i = r.target_seat; this.dealer.freak(r.effect, { at: i == null ? null : this.seats[i], suit: r.suit }); }
   /** A audiência acende o cassino; no OFF THE AIR, a imagem falha. */
   private watch(s: TableState, snap: boolean, was: string | null) {
-    gsap.killTweensOf(this.crowd); if (snap) this.crowd.v = s.audience.value / 100; else gsap.to(this.crowd, { v: s.audience.value / 100, duration: .8, ease: 'power1.out' });
+    this.dealer.setHype(s.audience.value / 100); gsap.killTweensOf(this.crowd); if (snap) this.crowd.v = s.audience.value / 100; else gsap.to(this.crowd, { v: s.audience.value / 100, duration: .8, ease: 'power1.out' });
     if (s.audience.ending === 'off_air' && !was && !snap) gsap.delayedCall(REVEAL, this.fail);
   }
   private fail = () => this.vhs.glitch(.25, 2);
@@ -128,15 +130,15 @@ export class TableScene {
   }
   escapeAt(t: number) { this.escapeTv.at(t); }
   /** Cartas e fichas nos seus lugares. */
-  private place(s: TableState, cardTime: number) {
+  private place(s: TableState, cardTime: number, payer = -1) {
     const dead = s.rules.find(r => r.active && r.effect === 'DEAD_SUIT')?.suit;
     s.seats.forEach((x, i) => {
       const turn = TURN[i]; const peek = i === PLAYER && this.peeking && !x.folded && x.cards.every(c => !c), cards = peek ? s.mine : x.cards;
       this.fan(this.holes[i], cards, k => { const n = cards.length; const d = (k - (n - 1) / 2) * (n > 2 ? .72 : .92) * (i === PLAYER ? 1.3 : 1); return new THREE.Vector3(this.holesAt[i][0] + d * Math.cos(turn), (peek ? .45 : .1) + k * .03, this.holesAt[i][1] - d * Math.sin(turn)); }, i === PLAYER ? 1.1 : .84, cardTime, dead, peek ? .5 : 0, i === PLAYER ? 0 : Math.sign(this.holesAt[i][0]), turn);
       this.holes[i].forEach(c => { c.visible = !x.folded; });
     });
-    this.fan(this.board, s.board, k => new THREE.Vector3((k - 2) * 1.16, .08, .42), 1.06, cardTime, dead);
-    const now = { stacks: s.seats.map(x => x.stack), paid: s.seats.map(x => x.paid) }; this.chips.set(now, this.chipsOf, cardTime > 0); this.chipsOf = now;
+    this.fan(this.board, s.board, k => new THREE.Vector3((k - (s.board.length - 1) / 2) * 1.16, .08, .45) /* sempre no centro da mesa, com 3, 4 ou 5 cartas */, 1.06, cardTime, dead);
+    const now = { stacks: s.seats.map(x => x.stack), paid: s.seats.map(x => x.paid) }; this.chips.set(now, this.chipsOf, cardTime > 0, payer); this.chipsOf = now;
   }
   /** O jogador olha as próprias cartas: elas levantam, abrem e voltam viradas para a mesa em 3 s, ou num segundo clique. */
   peek(on = !this.peeking) {
@@ -206,12 +208,15 @@ export class TableScene {
   /** Onde fica, em px do quadro, o texto de um assento (ou do pote). */
   project(what: number | 'pot' | 'hand' | 'chips', seat = 0) {
     // Nina tem o texto acima da cabeça; Otto e Iris embaixo do corpo; o jogador embaixo das cartas
-    const p = what === 'chips' && seat % 2 ? this.chips.beside(seat) : what === 'chips' ? new THREE.Vector3(this.chipsAt[seat][0] + (.4 + (seat === 2 ? .05 * this.side.v : 0)), 0, this.chipsAt[seat][1] + .5) : what === 'hand' ? new THREE.Vector3(this.holesAt[PLAYER][0], .1, this.holesAt[PLAYER][1]) : what === 'pot' ? new THREE.Vector3(0, 0, -.42) : this.seats[what].clone().add(what === PLAYER ? new THREE.Vector3(0, -1.02, 0) : what === 2 ? new THREE.Vector3(.4, 2.05, 0) : new THREE.Vector3(Math.sign(this.seats[what].x) * .5, -1.9, .3));
+    const p = what === 'chips' && seat % 2 ? this.chips.beside(seat) : what === 'chips' ? new THREE.Vector3(this.chipsAt[seat][0] + (seat === 2 ? -.1 : .4), 0, this.chipsAt[seat][1] + (seat === 2 ? .4 : .5)) : what === 'hand' ? new THREE.Vector3(this.holesAt[PLAYER][0], .1, this.holesAt[PLAYER][1]) : what === 'pot' ? new THREE.Vector3(0, 0, -.52) : this.seats[what].clone().add(what === PLAYER ? new THREE.Vector3(0, -1.02, 0) : what === 2 ? new THREE.Vector3(.4, 2.05, 0) : new THREE.Vector3(Math.sign(this.seats[what].x) * .5, -1.9, .3));
     p.project(this.camera); return { x: (p.x + 1) * this.width / 2, y: (1 - p.y) * 540 };
   }
-  /** Mouse sobre a mesa, em px do quadro: mexe com a pilha de fichas embaixo dele. Diz se há uma. */
+  /** Mouse sobre a mesa, em px do quadro: mexe com a pilha de fichas ou a carta da mesa embaixo dele. Diz se há uma pilha, que é o que se pode clicar. */
   touch(x: number, y: number, press = false) {
     let best = -1, near = 1; this.chips.centers().forEach((c, i) => { if (!c) return; const p = c.project(this.camera), d = Math.hypot(((p.x + 1) * this.width / 2 - x) / 80, ((1 - p.y) * 540 - y) / 64); if (d < near) { near = d; best = i; } });
+    // cartas da mesa: vale a área da carta deitada, para ela não fugir do mouse ao subir
+    const px = (a: number, b: number) => { const p = new THREE.Vector3(a, .08, b).project(this.camera); return [(p.x + 1) * this.width / 2, (1 - p.y) * 540]; };
+    for (const c of this.board) { const { x: cx, z: cz } = c.position, [l, top] = px(cx - .55, cz - .75), [r, low] = px(cx + .55, cz + .75); c.over = c.open && best < 0 && x > l && x < r && y > top && y < low; }
     this.chips.hover(best); if (press && best >= 0) this.chips.toss(best); return best >= 0;
   }
   /** Onde fica a frase do Dealer e o tamanho dela: 1 com a câmera parada, maior quando ela se aproxima. */
@@ -221,7 +226,7 @@ export class TableScene {
   }
   /** Posiciona a câmera do quadro. Roda antes dos textos, que usam project(). */
   update(ms: number) {
-    this.camera.lookAt(this.aim); this.camera.updateMatrixWorld(); this.dealer.tick(ms); if (ms) { this.wheel.tick(ms); this.chips.tick(ms); for (const tv of this.tvs) tv?.tick(ms); }
+    this.camera.lookAt(this.aim); this.camera.updateMatrixWorld(); this.dealer.tick(ms); if (ms) { this.wheel.tick(ms); this.chips.tick(ms); for (const c of this.board) c.tick(ms, (ms - this.cardAt) / 1000); this.cardAt = ms; for (const tv of this.tvs) tv?.tick(ms); }
     // as luzes do cassino trocam a cada 1,5 s com a audiência no chão e a cada 0,3 s no topo; o brilho acompanha
     const v = this.crowd.v; if (ms) { this.lamps += Math.min(250, Math.max(0, ms - this.lampAt)) / (1500 - 1200 * v); this.lampAt = ms; } this.scene.backgroundIntensity = v < .5 ? .3 + 1.4 * v : .1 + 1.8 * v;
     if (this.scene.background !== this.plain) this.scene.background = this.sets[Math.floor(this.lamps) % 2];

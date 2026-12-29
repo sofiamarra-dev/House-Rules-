@@ -21,11 +21,14 @@ class Tracking extends Effect {
   u(n: string) { return this.uniforms.get(n)!; }
 }
 //                varredura ruído separação(px) curva
-const LEVELS = [[0, 0, 0, 0], [.10, .03, 1, 0], [.18, .06, 2, 0], [.28, .10, 4, .12]];
+const DEFAULT = 2, KEY = 'house-rules:vhs';
+/** O nível guardado no navegador, ou o padrão se não houver um válido. */
+const saved = () => { try { const v = localStorage.getItem(KEY); return v && /^[0-3]$/.test(v) ? Number(v) : DEFAULT; } catch { return DEFAULT; } };
+const LEVELS = [[0, 0, 0, 0], [.10, .03, 1, 0], [.18, .06, 2, 0], [.22, .08, 2.8, .08]];
 
 /** Só recebe a cena 3D. Os textos são HTML por cima e nunca passam por aqui. */
 export class Vhs {
-  level = 2; private width = 1920;
+  level = DEFAULT; private width = 1920;
   private composer: EffectComposer; private tracking = new Tracking();
   private scan = new ScanlineEffect({ blendFunction: BlendFunction.MULTIPLY, density: 1.1 });
   private noise = new NoiseEffect({ blendFunction: BlendFunction.SCREEN, premultiply: true }) /* só sobre o que tem luz: o fundo continua --ink */;
@@ -37,10 +40,12 @@ export class Vhs {
     this.composer.addPass(new EffectPass(camera, this.tracking));
     this.composer.addPass(new EffectPass(camera, this.split));
     this.composer.addPass(new EffectPass(camera, this.scan, this.noise, this.edge));
-    this.setLevel(2);
+    this.setLevel(saved());
   }
   setSize(w: number, h: number) { this.width = w; this.composer.setSize(w, h, false); this.setLevel(this.level); }
-  setLevel(n: number) {
+  /** Tecla V: passa para o próximo nível e o guarda para a próxima vez que a página abrir. */
+  next() { this.setLevel((this.level + 1) % LEVELS.length); try { localStorage.setItem(KEY, String(this.level)); } catch { /* sem armazenamento, vale só até recarregar */ } }
+  private setLevel(n: number) {
     this.level = n; const [scan, noise, px, curve] = LEVELS[n];
     this.scan.blendMode.opacity.value = scan; this.noise.blendMode.opacity.value = noise;
     this.split.offset.set(px / this.width, 0); this.edge.blendMode.opacity.value = n >= 2 ? 1 : 0; this.tracking.u('curve').value = curve;

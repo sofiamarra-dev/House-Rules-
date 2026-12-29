@@ -26,6 +26,7 @@ gsap.ticker.lagSmoothing(0);
 
 const scene = new TableScene(document.getElementById('scene') as HTMLCanvasElement, wide()), hud = new Hud(stage, scene), show = new RuleShow(stage, scene, hud), escape = new EscapeShow(stage, scene, hud);
 addEventListener('resize', () => scene.resize(wide()));
+if (import.meta.env.DEV) Object.assign(window, { __scene: scene }); // só no servidor de desenvolvimento, para fotografar as animações
 const tape = parseTape(exampleTape), mode: Mode = { kind: 'replay', paused: false, rewinding: false, connected: false };
 const help = new Help(stage, scene, () => help.show(!help.open, mode.paused));
 let state = emptyState(), queue: GameEvent[] = [], busy = false, session = 0, player: TapePlayer | null = null, live: LiveSource | null = null;
@@ -65,7 +66,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR') rewind(mode.kind === 'live' ? 'replay' : 'live');
   else if (e.code === 'KeyF') void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
   else if (e.code === 'KeyH') help.show(!help.open, mode.paused);
-  else if (e.code === 'KeyV') scene.vhs.setLevel((scene.vhs.level + 1) % 4);
+  else if (e.code === 'KeyV') scene.vhs.next();
   else if (e.code === 'Space') { e.preventDefault(); if (!mode.rewinding) pause(); }
 });
 

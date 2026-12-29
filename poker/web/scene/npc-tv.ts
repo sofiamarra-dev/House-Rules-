@@ -22,6 +22,7 @@ const GLASS: Record<string, Pt[]> = { otto: cut(-178, -148, 178, 148, 26), iris:
 // para onde olham, em radianos: o pé encara o centro da mesa; a tela fica um pouco mais aberta, para a pessoa aparecer
 const YAW: Record<string, number> = { otto: 1.5, nina: .95, iris: -1.5, you: .3 }, FACE: Record<string, number> = { otto: 1.16, nina: .74, iris: -1.16, you: .3 };
 
+const LIFT = .38, GAP = .48; // Otto e Iris: altura extra e folga até a borda
 /** Um NPC: uma TV de tubo num pedestal, com uma pessoa presa dentro. Quarto, pessoa, mãos e vidro ficam em profundidades diferentes. */
 export class NpcTv extends THREE.Group {
   private npc: string; protected head = new THREE.Group(); protected person = new THREE.Group(); protected hands = new THREE.Group(); protected room = new THREE.Group(); protected glass = new THREE.Group(); protected antenna = new THREE.Group(); protected body: THREE.MeshBasicMaterial; protected unit = UNIT; protected face: number; private grip: THREE.MeshBasicMaterial; private frame: THREE.Sprite;
@@ -30,7 +31,7 @@ export class NpcTv extends THREE.Group {
     super(); this.npc = name; this.face = FACE[name] - YAW[name]; this.phase = name.charCodeAt(0); const p = paint(name), v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), h = this.head, t = this.toon;
     for (const l of ['normal', 'hit', 'win', 'lose', 'out'] as Look[]) { this.pic(l); texture(`${name}-hands-${l}`, () => handsUrl(name, l)); } for (const d of [-1, 0, 1] as Side[]) { this.pic('normal', d); this.pic('blink', d); }
     // pedestal: prato e coluna
-    const stand = new THREE.Group(); stand.visible = name !== 'you'; stand.scale.setScalar(UNIT); this.add(stand, h); h.scale.setScalar(UNIT);
+    const stand = new THREE.Group(); stand.visible = name !== 'you'; stand.scale.setScalar(UNIT); this.add(stand, h); h.scale.setScalar(UNIT); if (name !== 'you') h.rotation.order = 'YXZ'; // inclina no eixo da própria TV: no do pedestal, as dos lados ficavam tortas
     t.solid(stand, new THREE.BoxGeometry(300, 26, DEPTH + 30).translate(0, 84, -DEPTH / 2), p.mid); t.solid(stand, new THREE.CylinderGeometry(34, 46, 300, 10).translate(0, -80, -DEPTH / 2), token('metal'));
     // caixa: a moldura da frente é vazada; atrás dela, o fundo e a corcova do tubo
     const box = BOX[name], hole = GLASS[name], ring = new THREE.Shape(box.map(([x, y]) => new THREE.Vector2(x, -y))); ring.holes.push(new THREE.Path(hole.map(([x, y]) => new THREE.Vector2(x, -y))));
@@ -62,12 +63,12 @@ export class NpcTv extends THREE.Group {
     if (!at) { this.aim = null; return; } const x = at.x - this.position.x, z = at.z - this.position.z; if (Math.hypot(x, z) < .5) { this.aim = 0; return; } // a vez é dele: olha para a mesa
     const a = Math.atan2(x, z) - YAW[this.npc]; this.aim = Math.abs(a) < .15 ? 0 : Math.sign(a);
   }
-  /** Senta do lado de fora da mesa: afasta até a TV inteira ficar além da borda, a elipse de semieixos a e b. */
+  /** Quem senta dos lados fica mais alto, para a TV não encostar na borda na tela. Senta do lado de fora da mesa: afasta até a TV inteira ficar além da borda, a elipse de semieixos a e b. */
   sit(x: number, z: number, a: number, b: number, front = 1) {
     const w = BASE * UNIT + .06, d = DEPTH * UNIT, sin = Math.sin(YAW[this.npc]), cos = Math.cos(YAW[this.npc]), out = new THREE.Vector2(x / a ** 2, z / b ** 2).normalize();
     const clear = () => { for (let i = -4; i <= 4; i++) for (const k of [0, -d]) { const u = i / 4 * w, px = x + u * cos + k * sin, pz = z - u * sin + k * cos; if ((px / a) ** 2 + (pz / (pz > 0 ? b * front : b)) ** 2 < 1.02) return false; } return true; };
     for (let i = 0; i < 400 && !clear(); i++) { x += out.x * .02; z += out.y * .02; }
-    this.position.set(x, 0, z); this.upright(x, z);
+    const side = this.npc !== 'nina'; if (side) x += Math.sign(x) * GAP; this.position.set(x, side ? LIFT : 0, z); this.upright(x, z);
   }
   private upright(x: number, z: number) {
     // a câmera olha de cima, e a perspectiva deita quem está longe do centro: gira o boneco inteiro para ficar em pé na tela
