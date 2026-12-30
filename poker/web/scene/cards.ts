@@ -34,7 +34,7 @@ function draw(key: string) {
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-const texture = (key: string) => { let t = cache.get(key); if (!t) cache.set(key, t = draw(key)); return t; };
+export const cardTexture = (key: string) => { let t = cache.get(key); if (!t) cache.set(key, t = draw(key)); return t; };
 
 const shape = new THREE.Shape(), r = CARD_W * .1, w = CARD_W / 2, h = CARD_H / 2; // canto = 10% da largura
 shape.moveTo(-w + r, -h); shape.lineTo(w - r, -h); shape.quadraticCurveTo(w, -h, w, -h + r); shape.lineTo(w, h - r); shape.quadraticCurveTo(w, h, w - r, h);
@@ -44,17 +44,24 @@ const face = new THREE.ShapeGeometry(shape), body = new THREE.ExtrudeGeometry(sh
 
 /** Carta com espessura, deitada na mesa. rotation.z = 0 mostra a frente; π mostra o verso. */
 export class Card extends THREE.Group {
-  value: string | null = null; open = false;
+  over = false /* mouse em cima */; private lift = 0; private speed = 0; private flat = new THREE.Group();
+  value: string | null = null; open = false; goal = '' /* lugar para onde foi mandada */;
   private front = new THREE.MeshLambertMaterial();
-  private back = new THREE.MeshLambertMaterial({ map: texture('back') });
+  private back = new THREE.MeshLambertMaterial({ map: cardTexture('back') });
   constructor() {
     super();
-    const flat = new THREE.Group(), a = new THREE.Mesh(face, this.front), b = new THREE.Mesh(face, this.back);
+    const flat = this.flat, a = new THREE.Mesh(face, this.front), b = new THREE.Mesh(face, this.back);
     const side = new THREE.Mesh(body, new THREE.MeshLambertMaterial({ color: token('muted') }));
     a.position.z = T / 2 + .002; b.position.z = -T / 2 - .002; b.rotation.y = Math.PI; side.castShadow = true;
     flat.add(side, a, b); flat.rotation.x = -Math.PI / 2; this.add(flat); this.rotation.z = Math.PI;
   }
-  setValue(v: string) { this.value = v; this.front.map = texture(v); this.front.needsUpdate = true; }
+  /** Com o mouse em cima, levanta da mesa com um balanço de mola, inclina para quem olha e fica flutuando. */
+  tick(ms: number, dt: number) {
+    if (!this.over && !this.lift && !this.speed) return; const d = Math.min(.033, dt); this.speed += ((this.over ? 1 : 0) - this.lift) * 260 * d - this.speed * 17 * d; this.lift += this.speed * d;
+    if (!this.over && Math.abs(this.lift) < .002 && Math.abs(this.speed) < .02) this.lift = this.speed = 0;
+    const u = this.lift, t = ms / 1000; this.flat.position.set(0, Math.max(0, u * (.3 + Math.sin(t * 3) * .03)), u * .58 /* para a frente, longe do texto do pote */); this.flat.rotation.set(-Math.PI / 2 + u * .28, Math.sin(t * 2.2) * .05 * u, 0);
+  }
+  setValue(v: string) { this.value = v; this.front.map = cardTexture(v); this.front.needsUpdate = true; }
   setDim(on: boolean) { this.front.color.setScalar(on ? .3 : 1); }
   dispose() { this.front.dispose(); this.back.dispose(); this.removeFromParent(); }
 }
