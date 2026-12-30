@@ -16,6 +16,8 @@ from typing import Protocol
 
 from pydantic import ValidationError
 
+from audience.crowd import Audience, Crowd
+from audience.story import Story, tell
 from engine.evaluator import evaluate
 from engine.hand import HUMAN, Event, Hand, IllegalAction, Options
 from npc.brain import choose, look
@@ -42,7 +44,8 @@ class Dealer(Protocol):
 
 
 class Table:
-    def __init__(self, config: Config, seed: int | None = None, dealer: Dealer | None = None):
+    def __init__(self, config: Config, seed: int | None = None, dealer: Dealer | None = None,
+                 crowd: Crowd | None = None):
         self.config = config
         self.seed = random.randrange(2**31) if seed is None else seed
         self.stacks = [config.stack] * len(config.names)
@@ -52,6 +55,10 @@ class Table:
         self.dealer = dealer
         self.rules = RuleBook(self.seed + 2, config.blinds[1])
         self.history = History(config.blinds[1])
+        self.crowd = crowd  # None = pontos por `if`
+        self.audience = Audience(config.audience_start, config.audience_goal)
+        self.name = "YOU"
+        self._plays: list[str] = []  # lance principal da pessoa em cada mao da partida
         self.reads = Reads()  # o que os NPCs notaram de cada jogador nesta partida
 
         # Um sorteio para as cartas e outro para os NPCs: assim, a mesma semente da as
@@ -101,7 +108,9 @@ class Table:
         except ValidationError:
             log.warning("mensagem fora do contrato: %.200s", text)
             return
-        if message.type != "player_action":
+        if message.type == "start_game":
+            self.name = message.payload.name
+        elif message.type != "player_action":
             log.info("%s ainda nao faz nada", message.type)
         elif message.payload.seat != HUMAN or self._turn is None:
             log.warning("jogada fora da vez: %.200s", text)
@@ -163,19 +172,27 @@ class Table:
         self.rules = RuleBook(self._deal_rng.randrange(2**31), self.config.blinds[1])
         self.history = History(self.config.blinds[1])
         self.reads = Reads()
+        self.audience = Audience(self.config.audience_start, self.config.audience_goal)
+        self._plays = []
         for played in range(1, size + 1):
             await self.play_hand()
-            if played == size or not self.stacks[HUMAN]:
-                break  # acabaram as maos, ou a pessoa quebrou e vira fita
+            escaped = self.audience.value >= self.audience.goal
+            if played == size or escaped or not self.audience.value or not self.stacks[HUMAN]:
+                break
             if played >= self.config.warmup_hands:
                 await self._ask_dealer()
         for rule in self.rules.live:  # a tela nao pode levar regra para a proxima partida
             self._send("rule_expired", {**rule.status(), "hands_left": 0})
         self.rules.live.clear()
+        self._send("match_ended", {
+            "result": "ESCAPED" if escaped else "TAPED", "name": self.name, "hands": played,
+            "style": self.reads.style(HUMAN),
+        })
 
     async def play_hand(self) -> None:
         # NPC que zerou volta. A pessoa nunca chega aqui zerada.
         self.stacks = [stack or self.config.stack for stack in self.stacks]
+        stack_before = self.stacks[HUMAN]
         self.button = (self.button + 1) % len(self.stacks)
         self.hand_number += 1
 
@@ -198,17 +215,47 @@ class Table:
             if hand.to_act is None:
                 if hand.street == "river":
                     await self._show(self.rules.fire("ON_SHOWDOWN", hand))
-                await self._show(hand.advance())
+                events = hand.advance()
+                reaction = self._start_reaction(hand, stack_before)
+                await self._show(events)
                 if not hand.over and hand.street in ("flop", "turn"):
                     await self._show(self.rules.fire(f"ON_{hand.street.upper()}", hand))
-            elif hand.to_act == HUMAN:
-                await self._show(await self._human_turn(hand))
             else:
-                await self._show(await self._npc_turn(hand))
+                human = hand.to_act == HUMAN
+                events = await (self._human_turn(hand) if human else self._npc_turn(hand))
+                reaction = self._start_reaction(hand, stack_before)
+                await self._show(events)
         assert self.stacks == hand.stacks, "a tela e o motor discordam das fichas"
         self.history.record(hand)
         self.reads.record(hand)
+        await self._finish_reaction(*reaction)
         await self._show(self.rules.end_hand())
+
+    def _start_reaction(self, hand: Hand, stack_before: int) -> tuple[Story, asyncio.Task] | None:
+        """A mao acabou de se decidir: pergunta a plateia ja, enquanto a tela revela as cartas."""
+        if not hand.over:
+            return None
+        rules = [(r.effect, r.seat) for r in self.rules.live if r.active]
+        story = tell(hand, stack_before, rules, self._plays)
+        return story, asyncio.create_task(self._react(story))
+
+    async def _react(self, story: Story) -> str | None:
+        return await self.crowd.react(story) if self.crowd else None
+
+    async def _finish_reaction(self, story: Story, task: asyncio.Task) -> None:
+        reaction = await task
+        change = self.audience.add(reaction, story, self._plays[-1] if self._plays else None)
+        self._plays.append(story.play)
+        log.info("plateia: %s %+d -> %d | %s", reaction or "por if", change["change"],
+                 change["value"], story.text)
+        self._send("audience_changed", change)
+        if self.crowd:
+            model = self.crowd.model
+            self._send("metrics", {
+                "model": model.model, "calls": model.calls, "latency_ms": model.latency_ms,
+                "cost": 0,
+            })
+        await asyncio.sleep(self.config.after_audience)
 
     async def _ask_dealer(self) -> None:
         """Pede uma regra nova e anuncia. Proposta recusada nao muda nada na mesa."""

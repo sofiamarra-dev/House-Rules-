@@ -32,7 +32,7 @@ Abra o endereço que aparecer no terminal. Depois do `npm install`, funciona sem
 
 Ainda não dá para jogar. O front toca uma partida gravada, montada por nós e sem IA. Na vez do jogador, sobe um videocassete com as jogadas e 15 s no visor, mas as teclas ainda não são clicáveis.
 
-O servidor já joga partidas de verdade e as mostra na tela, com os três NPCs e as 8 regras. Falta a ligação com o modelo local, que vai escolher as regras e reagir como plateia.
+O servidor já joga partidas de verdade e as mostra na tela, com os três NPCs e as 8 regras. O modelo local já reage como plateia; falta ele escolher as regras.
 
 Para ver ao vivo, com o front aberto e o Python 3.12 ou mais novo:
 

@@ -132,8 +132,8 @@ A roleta tem uma função só: mostrar a regra que o Dealer escolheu para a mão
 | BORED | -5 |
 | MEH | 0 |
 | LAUGH | +5 |
-| GASP | +10 |
-| OVATION | +15 |
+| GASP | +15 |
+| OVATION | +25 |
 
 **Plano B, por `if`,** para quando a IA não responder a tempo. Os valores são proposta, na mesma escala da IA. Conta só o melhor lance da mão, e repetir o mesmo lance em mãos seguidas não vale nada.
 
@@ -141,9 +141,10 @@ A roleta tem uma função só: mostrar a regra que o Dealer escolheu para a mão
 | --- | --- |
 | Desistir antes do flop | -5 |
 | Ir até mostrar as cartas | +5 |
-| Ganhar a mão, ou ser pego blefando | +10 |
-| Dar all-in | +15 |
-| Ganhar no blefe e mostrar as cartas | +15 |
+| Ganhar a mão | +10 |
+| Ser pego blefando | +15 |
+| Dar all-in | +25 |
+| Ganhar no blefe | +25 |
 
 O motor soma os pontos. Os valores ficam em configuração.
 

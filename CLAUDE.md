@@ -34,7 +34,7 @@ No repositório:
 
 ```
 poker/contract/   schemas e gravações de exemplo
-poker/backend/    engine/ npc/ rules/ dealer/ server/ playground/ tests/
+poker/backend/    ai/ audience/ engine/ npc/ rules/ dealer/ server/ playground/ tests/
 poker/web/        scene/ ui/ fx/ replay/ assets/
 poker/replays/    gravações                             (ainda não existe)
 ```
@@ -53,8 +53,8 @@ Uma pessoa joga no navegador contra 3 NPCs, com fichas fictícias, num telão. O
 ## Estado em 30/12
 
 - **Front:** em `poker/web/`, toca a gravação provisória `poker/contract/example-front.jsonl`. O que está pronto, o que falta e as dúvidas do formato estão em `FRONT.md`; atualize-o quando o front mudar.
-- **Pronto no backend:** motor da mão, os 8 efeitos com o conferidor, servidor ao vivo, os 3 NPCs com personalidade, baralho e avaliador, contrato de mensagens, gravações de exemplo, playground do Dealer e tocador de gravação. O front tocou as gravações 1 e 2 ao vivo pelo tocador, em navegador de teste.
-- **Não iniciado:** audiência pela IA e Dealer.
+- **Pronto no backend:** motor da mão, os 8 efeitos com o conferidor, servidor ao vivo, os 3 NPCs com personalidade, a IA como plateia, baralho e avaliador, contrato de mensagens, gravações de exemplo, playground do Dealer e tocador de gravação. O front tocou as gravações 1 e 2 ao vivo pelo tocador, em navegador de teste.
+- **Não iniciado:** Dealer com IA.
 - O protótipo 2D antigo (HAND SWAP e afins) saiu do repositório: não o recrie nem use como referência.
 
 ## Propostas do backend para o front (28/12)

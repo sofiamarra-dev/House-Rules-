@@ -43,11 +43,16 @@ class Config:
     after_rule_expired: float = 0.3
     after_rule_announced: float = 5.3  # a roleta para, a carta cai e vai para o canto
     after_pass: float = 1.2
+    after_audience: float = 1.5
 
     samples: int = 500  # finais sorteados para estimar a chance de ganhar
 
     # Fraca, media ou forte: a chance de ganhar comparada a de uma mao comum
     weak_below: float = 0.8
     strong_from: float = 1.3
+
+    # Plateia
+    audience_start: int = 50    # com 0 a pessoa sai do ar
+    audience_goal: int = 100    # com 100 ela escapa
 
     recordings: Path | None = None  # pasta das gravacoes; None nao grava

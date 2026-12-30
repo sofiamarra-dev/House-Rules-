@@ -48,6 +48,16 @@ class Reads:
         """De cada aposta que enfrentou, quantas largou."""
         return self._rate(self._seen["fold", seat], self._seen["faced", seat], FOLDS)
 
+    def style(self, seat: int) -> str:
+        """Etiqueta da fita: como a pessoa jogou, nos nomes do contrato."""
+        if self._seen["bluff", seat] >= 2:
+            return "BLUFFER"
+        if self.enters(seat) < 0.35:
+            return "ROCK"
+        if self.aggression(seat) >= 0.5:
+            return "AGGRESSIVE"
+        return "CALLER" if self.aggression(seat) < 0.3 else "ADAPTIVE"
+
     def looseness(self, seat: int) -> float:
         """0 = comum. Positivo: aposta com qualquer coisa. Negativo: so aposta com mao boa."""
         wild = (self.enters(seat) - ENTERS) + (self.aggression(seat) - AGGRESSION)

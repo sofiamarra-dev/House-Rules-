@@ -106,7 +106,7 @@ A Sofia enviou duas atualizações em 29/12 na `front-3d` (`17e14fe` e `60e8616`
 ### Decidido pelo Yohas em 30/12
 
 - **Audiência:** a IA reage, o motor soma e o back envia por `audience_changed`. O front só mostra.
-- Começa em 50, escapa em 100, perde em 0 (`OFF THE AIR`). BORED -5, MEH 0, LAUGH +5, GASP +10, OVATION +15.
+- Começa em 50, escapa em 100, perde em 0 (`OFF THE AIR`). BORED -5, MEH 0, LAUGH +5, GASP +15, OVATION +25.
 - **IA não respondeu a tempo:** o motor pontua por `if`. Tabela proposta no SDD, "Objetivo da partida: audiência".
 - **TV da pessoa:** só na cena da fuga, como a Sofia fez.
 - **Blinds:** descontados direto pelo front. **NPCs:** Otto, Nina e Iris, fixos.
@@ -154,17 +154,23 @@ Uma parte por vez, com pytest, nesta ordem:
    - `npc/equity.py` estima a chance de ganhar por sorteio.
    - Cada partida começa em mão 1, 11, 21..., porque o front calcula `HAND 7/10` pelo número.
    - Jogada recusada: o back envia `turn_started` de novo, com o tempo que falta.
-   - Ainda não são enviados: `match_ended`, `audience_changed`, `menu_state` e `metrics`. `start_game` e `show_cards` são ignorados: a partida começa quando uma tela conecta.
+   - Ainda não é enviado: `menu_state`. `start_game` só guarda o nome, e `show_cards` é ignorado: a partida começa quando uma tela conecta.
 4. **Pronta (30/12).** Os 8 efeitos em jogo e o conferidor.
    - `rules/book.py`: `catalog()` lista o que o Dealer pode escolher agora, `propose()` confere e anuncia, `fire()` aplica no gatilho, `end_hand()` gasta a duração. Depois de começar, a regra vale nas mãos seguintes desde o início. Se a mão acaba antes do gatilho, a regra espera.
    - `rules/history.py`: mede os 6 sinais e diz quem é o líder, quem mais desistiu etc., só com o que a mesa viu. Blefe revelado: apostou depois do flop, foi ao showdown, perdeu, e as cartas dele não somaram nada à mesa.
    - `dealer/random_dealer.py` sorteia as regras. É só para teste e para a comparação "tire a IA". O Dealer de verdade precisa ter o mesmo `choose()`.
    - Escolhas que seguem o SDD: DEAD_SUIT só até o flop; no máximo 1 regra seguida contra a pessoa (EXTRA CARD ajuda, então não conta).
-5. **Escrita em 30/12, aguarda a revisão do Yohas.** As personalidades dos NPCs.
+5. **Pronta (30/12).** As personalidades dos NPCs.
    - `npc/personality.py` tem os números de cada um; `npc/brain.py` decide, igual para todos; `npc/reads.py` lembra o que cada jogador mostrou na partida.
    - `python -m npc.arena` mede o critério de 2.000 mãos em menos de 1 minuto. Rode sempre que mexer nos números.
    - Com regra que muda a avaliação, ou carta aberta, a fórmula de Chen dá lugar à simulação já antes do flop.
-6. A IA como plateia, que passa a dar a audiência (`audience_changed`), e depois o Dealer.
+6. **Escrita em 30/12, aguarda a revisão do Yohas.** A IA como plateia.
+   - `audience/story.py` conta a mão em português; `audience/crowd.py` pergunta e soma os pontos; `ai/ollama.py` fala com o modelo.
+   - A pergunta sai assim que a mão se decide, enquanto a tela revela as cartas. Medido: 3,2 s (mediana de 17 mãos) e 4,2 s com a tela aberta.
+   - Mão morna (menos de 200 fichas, sem all-in nem blefe) só oferece BORED, MEH e LAUGH.
+   - Pontos aumentados em 30/12 (eram +10 e +15): na simulação, quase ninguém escapava. Agora, cerca de 10% de quem é cauteloso e 40% de quem é ousado. Ajustar com gente jogando.
+   - Depois da audiência o back envia `metrics`; no fim da partida, `match_ended`.
+7. O Dealer com IA, com o mesmo `choose()` do `RandomDealer`.
 
 ## Comandos
 
@@ -173,7 +179,7 @@ pip install fastapi "uvicorn[standard]" pydantic pytest pokerkit ruff
 
 cd poker/backend             # testes do motor
 python -m pytest
-python -m ruff check engine npc rules dealer tests
+python -m ruff check ai audience engine npc rules dealer tests
 
 cd poker/backend             # jogo de verdade: http://localhost:5173/?mode=live
 python -m uvicorn server.app:app --port 8000

@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from mensagens import server_message
 
+from audience.crowd import Crowd
 from dealer.random_dealer import RandomDealer
 from engine.hand import Options
 from rules.book import Evidence, Proposal
@@ -44,9 +45,9 @@ def click(table, kind, amount=0, seat=0):
     ))
 
 
-def play_match(seed, config=AUTO, dealer=None):
+def play_match(seed, config=AUTO, dealer=None, crowd=None):
     async def go():
-        table = Table(config, seed, dealer)
+        table = Table(config, seed, dealer, crowd)
         screen = asyncio.Queue()
         table._screens.add(screen)
         await table.play_match()
@@ -64,7 +65,7 @@ def test_partida_inteira(seed):
         server_message.validate_python(m)
     hands = [p["hand"] for p in of(messages, "hand_started")]
     assert hands == list(range(1, len(hands) + 1))
-    assert len(hands) == 10 or table.stacks[0] == 0
+    assert len(hands) == 10 or not table.stacks[0] or table.audience.value in (0, 100)
 
 
 def test_mesma_semente_da_as_mesmas_mensagens():
@@ -119,10 +120,60 @@ def test_pessoa_quebrada_encerra_a_partida(monkeypatch):
         async def lose():
             played.append(1)
             table.stacks = [0, 4000, 2000, 2000]
+            table.name = "BIA"
         monkeypatch.setattr(table, "play_hand", lose)
         await table.play_match()
         return len(played)
     assert asyncio.run(go()) == 1
+
+
+class FakeModel:
+    """Responde sempre a mesma reacao, sem Ollama."""
+
+    model, calls, latency_ms = "teste", 0, 5
+
+    def __init__(self, reaction):
+        self.reaction = reaction
+
+    async def pick(self, system, user, options, temperature):
+        self.calls += 1
+        return self.reaction if self.reaction in options else options[0]
+
+
+@pytest.mark.parametrize("reaction, result, end", [
+    ("BORED", "TAPED", 0), ("MEH", "TAPED", 50), ("LAUGH", "ESCAPED", 100),
+])
+def test_a_reacao_decide_o_fim_da_partida(reaction, result, end):
+    # 10 maos: BORED tira 5 e LAUGH poe 5 em cada, entao as duas chegam ao limite na ultima
+    _, messages = play_match(2, crowd=Crowd(FakeModel(reaction)))
+    changes = of(messages, "audience_changed")
+    assert {c["reaction"] for c in changes} == {reaction}
+    assert changes[-1]["value"] == end
+    assert messages[-1]["type"] == "match_ended"
+    ended = messages[-1]["payload"]
+    assert (ended["result"], ended["name"], ended["hands"]) == (result, "YOU", len(changes))
+    assert of(messages, "metrics")[-1]["calls"] == len(changes)
+
+
+def test_escapa_na_hora_em_que_chega_a_100():
+    config = replace(AUTO, audience_start=95)
+    _, messages = play_match(2, config, crowd=Crowd(FakeModel("LAUGH")))
+    assert len(of(messages, "hand_started")) == 1
+    assert messages[-1]["payload"]["result"] == "ESCAPED"
+
+
+def test_sem_ia_os_pontos_saem_por_if():
+    _, messages = play_match(2)
+    changes = of(messages, "audience_changed")
+    assert len(changes) == len(of(messages, "hand_started"))
+    assert all(c["reaction"] is None for c in changes)
+    assert any(c["change"] for c in changes)
+
+
+def test_nome_da_pessoa():
+    table = Table(FAST, 1)
+    table.receive('{"v":1,"type":"start_game","payload":{"name":"BIA"}}')
+    assert table.name == "BIA"
 
 
 def test_npc_quebrado_volta_com_2000():
