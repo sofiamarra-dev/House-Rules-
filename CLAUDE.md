@@ -36,10 +36,10 @@ No repositório:
 poker/contract/   schemas e gravações de exemplo
 poker/backend/    ai/ audience/ engine/ npc/ rules/ dealer/ server/ playground/ tests/
 poker/web/        scene/ ui/ fx/ replay/ assets/
-poker/replays/    gravações                             (ainda não existe)
+poker/replays/    gravações: live/ recebe as do servidor e fica fora do git
 ```
 
-O SDD também existe como documento online, e `docs/SDD-v2.md` é uma cópia de 28/12.
+O SDD também existe como documento online, e `docs/SDD-v2.md` é uma cópia de 28/12, com as decisões de 30/12 já somadas.
 Se uma decisão mudar aqui, atualize a cópia e lembre o Yohas de atualizar o online.
 
 ## O que é
@@ -54,7 +54,10 @@ Uma pessoa joga no navegador contra 3 NPCs, com fichas fictícias, num telão. O
 
 - **Front:** em `poker/web/`, toca a gravação provisória `poker/contract/example-front.jsonl`. O que está pronto, o que falta e as dúvidas do formato estão em `FRONT.md`; atualize-o quando o front mudar.
 - **Pronto no backend:** motor da mão, os 8 efeitos com o conferidor, servidor ao vivo, os 3 NPCs com personalidade, a IA como plateia, o Dealer com IA (aguarda a revisão do Yohas), baralho e avaliador, contrato de mensagens, gravações de exemplo, playground do Dealer e tocador de gravação. O front tocou as gravações 1 e 2 ao vivo pelo tocador, em navegador de teste.
-- **Falta no Dealer:** o teste "tire a IA" e medir no Mac.
+- **Ao vivo:** com o servidor, o front (`?mode=live`) e o Ollama ligados, a partida anda sozinha na tela, com `HOUSE_AUTOPLAY=1` no lugar da pessoa.
+- **Falta entre front e backend:** o front enviar as jogadas (`player_action`) e mostrar a audiência que vem em `audience_changed`; hoje ele calcula a dele.
+- **Falta no backend:** teste "tire a IA", 1 hora sem cair, teste no Mac e gravação oficial. A lista está em `poker/backend/CLAUDE.md`, "Andamento".
+- **Para debater com o grupo:** a regra pode cair num jogador e citar o motivo de outro (mesma seção).
 - O protótipo 2D antigo (HAND SWAP e afins) saiu do repositório: não o recrie nem use como referência.
 
 ## Propostas do backend para o front (28/12)

@@ -97,7 +97,7 @@ A partida tem no máximo 10 mãos, em configuração: 1 de aquecimento e caos da
 - O front ignora, sem quebrar: `menu_state`, `turn_started` e `audience_changed`.
 - Não altere nem envie nada para a branch da Sofia (`front-3d`) sem o Yohas pedir. Use uma branch própria.
 
-Falta trocar a gravação pelo motor. As diferenças entre o front e o contrato estão no `CLAUDE.md` da raiz, em "Propostas do backend para o front".
+**Feito em 30/12:** o motor joga ao vivo na tela dela, com NPCs, regras, plateia e Dealer. Falta o caminho de volta: o front ainda não envia `player_action`, então ninguém joga pela tela. As diferenças entre o front e o contrato estão no `CLAUDE.md` da raiz, em "Propostas do backend para o front".
 
 ## Situação em 30/12
 
@@ -115,35 +115,37 @@ A Sofia enviou duas atualizações em 29/12 na `front-3d` (`17e14fe` e `60e8616`
 
 ### Falta validar com a Sofia
 
-- Trocar a conta de `audience.ts` pelo `audience_changed`.
+- As teclas do videocassete enviarem `player_action` (e ler as opções de `turn_started`). **É o mais urgente.**
+- Trocar a conta de `audience.ts` pelo `audience_changed`. Até lá as duas contas correm separadas: a barra não mostra a audiência da IA, e a tela pode mostrar um final que o motor não deu, ou o contrário.
 - Fim das 10 mãos sem chegar a 100: perde. A ideia é uma cena de "não foi bom o suficiente", diferente do `OFF THE AIR`.
 - Trinca contar como par em PAIRS BEAT FLUSHES. O avaliador já faz assim, igual à gravação dela.
 - Estante de fitas: o Yohas quer manter.
 - O que mostrar enquanto a plateia pensa. Ideia: o Dealer olha para a plateia.
 
-### Tempo da IA (ideias, ainda não testadas)
+### Tempo da IA
 
-- Chamar a plateia assim que a mão se decide, durante a revelação das cartas.
-- Chamar o Dealer antes de a roleta girar, para ela cobrir só o resto da espera.
+- **Feito:** a plateia é chamada assim que a mão se decide, durante a revelação das cartas, e o Dealer, enquanto a tela mostra a audiência.
+- Numa partida do Yohas em 30/12, com a tela aberta, cada chamada levou de 0,7 a 1,1 s, contra cerca de 3,5 s nas medições anteriores. Motivo desconhecido: não conte com esse tempo.
 - Ideal do Yohas: a plateia reagir a cada jogada da pessoa. O tempo em que os NPCs pensam pode cobrir a chamada. Testar no playground antes; até lá, uma reação por mão.
 
 ## Plano
 
 A entrega é em 03/01. O Yohas quer entender o código, mas pelo prazo você escreve e testa, e ele revisa parte por parte.
 
+O que era de 30/12, 31/12 e 01/01 ficou escrito em 30/12: motor, regras, NPCs, plateia e Dealer. Resta:
+
 | Dia | Entrega | Pronto quando |
 |---|---|---|
-| 30/12 | Baralho, avaliador, apostas, potes paralelos e servidor com NPCs simples | A pessoa joga uma mão inteira na tela da Sofia |
-| 31/12 | Os 8 efeitos, o conferidor de regras e as personalidades | Cada efeito tem teste |
-| 01/01 | IA plateia e Dealer ligados no jogo | A audiência e a regra vêm do modelo |
-| 02/01 | Ajustes e teste no Mac | 1 hora sem cair |
+| Quando a luz normalizar | Teste "tire a IA" | 30 decisões gravadas e comparadas |
+| Até 02/01 | Pessoa jogando pela tela, com a Sofia; ajuste da audiência com gente jogando | Uma partida inteira jogada no videocassete |
+| 02/01 | Teste no Mac, com modelos maiores | 1 hora sem cair |
 | 03/01 | Teste geral e gravação oficial | A demo roda inteira |
 
 **Cortes:** Bruno e Vera saíram (30/12). Mostrar cartas por escolha ainda sem decisão.
 
-## Próximo passo
+## O que está feito e o próximo passo
 
-Uma parte por vez, com pytest, nesta ordem:
+As 7 partes do backend estão escritas, com testes. O que fazer agora está em "Andamento", no fim desta seção.
 
 1. **Pronta (30/12).** `engine/cards.py` e `engine/evaluator.py`: baralho com semente e melhores 5 de 7 cartas (ou 8, com EXTRA CARD). O avaliador recebe as regras ativas como parâmetro desde o início, porque `UPSIDE_DOWN`, `SMALL_IS_BIG` e `DEAD_SUIT` mudam quem vence. Não use biblioteca pronta; PokerKit só confere os resultados nos testes, sem regras.
 2. **Pronta (30/12).** `engine/hand.py`: blinds, rodadas de aposta, all-in, potes paralelos e showdown. O motor **não espera a pessoa**: ele guarda o estado, diz de quem é a vez e continua quando a jogada chega.
@@ -182,14 +184,16 @@ Uma parte por vez, com pytest, nesta ordem:
 
 ### Andamento (atualize a cada etapa: a luz pode cair)
 
-- [x] Código da parte 7 e testes: 292 passam, refeitos em 30/12 depois da queda de luz.
-- [x] Jogo ao vivo no navegador por 1 minuto, com plateia e Dealer reais: 2 regras anunciadas, 0 erros no servidor.
-- [x] README, `CLAUDE.md` da raiz e SDD atualizados. Falta o Yohas passar a mudança para o SDD online.
-- [x] Commit da parte 7, pedido pelo Yohas em 30/12.
+- [x] Parte 7 escrita, 292 testes passando, 1 minuto ao vivo no navegador com plateia e Dealer reais, sem erro. Commit `4f90b26`, enviado para `backend-yohas` em 30/12.
+- [ ] Teste "tire a IA": 30 decisões gravadas contra o Dealer que sorteia e um de regras fixas (este ainda não existe). Adiado pelo Yohas até a luz normalizar.
+- [ ] Ajustar a audiência com gente jogando. Na partida de 30/12, com o computador no lugar da pessoa, ela ficou entre 40 e 55.
+- [ ] Teste no Mac e 1 hora sem cair. O mais longo até agora foi cerca de uma partida.
+- [ ] Gravação oficial. O servidor grava cada sessão em `poker/replays/live/`, fora do git; a escolhida precisa sair dessa pasta.
+- [ ] Yohas passar para o SDD online as mudanças da cópia, em "O que o Dealer muda".
 
-**Para debater (levantado em 30/12, sem correção por enquanto, a pedido do Yohas):** o Dealer pode citar o motivo de um jogador e acertar outro. Na partida gravada, `YOU` desistiu 3 vezes seguidas e o BET LIMIT caiu na Nina, com "3 FOLDS IN A ROW" no cartão: parecia que ela tinha desistido. Sugestão: se o motivo tem dono, a regra só pode cair nele ou na mesa toda. Alternativa: o cartão dizer de quem é o motivo, o que mexe no contrato e no front.
+Ainda não atendidos pelo servidor: `show_cards` (espera decisão) e `menu_state` (menu e estante de fitas).
 
-- [ ] Teste "tire a IA": 30 decisões gravadas contra o Dealer que sorteia e um de regras fixas. Adiado pelo Yohas até a luz normalizar.
+**Para debater (30/12, sem correção por enquanto, a pedido do Yohas):** o Dealer pode citar o motivo de um jogador e acertar outro. Na partida gravada, `YOU` desistiu 3 vezes seguidas e o BET LIMIT caiu na Nina, com "3 FOLDS IN A ROW" no cartão: parecia que ela tinha desistido. Sugestão: se o motivo tem dono, a regra só pode cair nele ou na mesa toda. Alternativa: o cartão dizer de quem é o motivo, o que mexe no contrato e no front.
 
 ## Comandos
 

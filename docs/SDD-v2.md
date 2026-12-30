@@ -35,7 +35,7 @@ Este documento registra o que muda em relação ao dossiê. O que não aparece a
 
 ## Plano do backend até 03/01
 
-Proposta de 28/12 para recuperar o atraso. A ordem é ter cedo um jogo simples de ponta a ponta e depois melhorar cada parte.
+Em 30/12, motor, regras, NPCs, plateia e Dealer já estão escritos; faltam a pessoa jogar pela tela, o teste no Mac e a gravação oficial. A tabela é a proposta de 28/12 para recuperar o atraso. A ordem é ter cedo um jogo simples de ponta a ponta e depois melhorar cada parte.
 
 | Dia | Entrega | Pronto quando |
 | --- | --- | --- |
@@ -124,6 +124,8 @@ O Dealer muda só as **regras caóticas**: durante uma mão, na virada de uma ro
 - regra para um jogador só, se as 2 últimas já foram assim.
 
 Se o modelo falhar ou passar de 7,5 s, a mão segue sem regra nova.
+
+**Para debater.** O Dealer pode citar o motivo de um jogador e acertar outro: numa partida, `YOU` desistiu 3 vezes e o BET LIMIT caiu na Nina, com "3 FOLDS IN A ROW" no cartão. Sugestão: motivo com dono só permite regra nele ou na mesa toda.
 
 ## Objetivo da partida: audiência
 
