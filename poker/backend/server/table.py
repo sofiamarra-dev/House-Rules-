@@ -10,21 +10,22 @@ import json
 import logging
 import random
 import time
-from collections.abc import Sequence
 from datetime import datetime
 from typing import Protocol
 
 from pydantic import ValidationError
 
+from ai.ollama import NoAnswer, Ollama
 from audience.crowd import Audience, Crowd
 from audience.story import Story, tell
+from dealer.situation import Situation
 from engine.evaluator import evaluate
 from engine.hand import HUMAN, Event, Hand, IllegalAction, Options
 from npc.brain import choose, look
 from npc.equity import equity
 from npc.personality import PERSONALITIES
 from npc.reads import Reads
-from rules.book import MAX_RULES, Evidence, InvalidRule, Proposal, RuleBook
+from rules.book import MAX_RULES, InvalidRule, Proposal, RuleBook
 from rules.history import History
 from server.config import Config
 from server.contract import client_message, server_message
@@ -33,14 +34,12 @@ log = logging.getLogger("uvicorn.error")  # sai no terminal junto com o servidor
 
 
 class Dealer(Protocol):
-    """Quem escolhe as regras. None = nenhuma regra nova (PASS)."""
+    """Quem escolhe as regras."""
 
-    async def choose(
-        self,
-        catalog: Sequence[tuple[str, str, str]],
-        signals: Sequence[Evidence],
-        stacks: Sequence[int],
-    ) -> Proposal | None: ...
+    model: Ollama | None
+
+    async def choose(self, table: Situation) -> Proposal | None:
+        """None = nenhuma regra nova (PASS). Levanta NoAnswer se nao conseguiu escolher."""
 
 
 class Table:
@@ -65,6 +64,8 @@ class Table:
         # mesmas cartas mesmo que alguem jogue diferente
         self._deal_rng = random.Random(self.seed)
         self._npc_rng = random.Random(self.seed + 1)
+
+        self._choice: asyncio.Task | None = None  # o Dealer escolhendo a proxima regra
 
         self._screens: set[asyncio.Queue[str]] = set()
         self._game: asyncio.Task | None = None
@@ -120,6 +121,8 @@ class Table:
     def close(self) -> None:
         if self._game:
             self._game.cancel()
+        if self._choice:
+            self._choice.cancel()
         if self._file:
             self._file.close()
 
@@ -176,11 +179,10 @@ class Table:
         self._plays = []
         for played in range(1, size + 1):
             await self.play_hand()
-            escaped = self.audience.value >= self.audience.goal
-            if played == size or escaped or not self.audience.value or not self.stacks[HUMAN]:
+            if self._match_over(played):
                 break
-            if played >= self.config.warmup_hands:
-                await self._ask_dealer()
+            await self._announce_choice()
+        escaped = self.audience.value >= self.audience.goal
         for rule in self.rules.live:  # a tela nao pode levar regra para a proxima partida
             self._send("rule_expired", {**rule.status(), "hands_left": 0})
         self.rules.live.clear()
@@ -188,6 +190,10 @@ class Table:
             "result": "ESCAPED" if escaped else "TAPED", "name": self.name, "hands": played,
             "style": self.reads.style(HUMAN),
         })
+
+    def _match_over(self, played: int) -> bool:
+        return (played == self.config.hands_per_match or not self.stacks[HUMAN]
+                or self.audience.value in (0, self.audience.goal))
 
     async def play_hand(self) -> None:
         # NPC que zerou volta. A pessoa nunca chega aqui zerada.
@@ -228,8 +234,14 @@ class Table:
         assert self.stacks == hand.stacks, "a tela e o motor discordam das fichas"
         self.history.record(hand)
         self.reads.record(hand)
-        await self._finish_reaction(*reaction)
-        await self._show(self.rules.end_hand())
+        change = await self._finish_reaction(*reaction)
+        expired = self.rules.end_hand()
+        self._ask_dealer()  # ele ja pensa enquanto a tela mostra a audiencia
+        self._send("audience_changed", change)
+        if self.crowd:
+            self._send_metrics(self.crowd.model)
+        await asyncio.sleep(self.config.after_audience)
+        await self._show(expired)
 
     def _start_reaction(self, hand: Hand, stack_before: int) -> tuple[Story, asyncio.Task] | None:
         """A mao acabou de se decidir: pergunta a plateia ja, enquanto a tela revela as cartas."""
@@ -242,37 +254,57 @@ class Table:
     async def _react(self, story: Story) -> str | None:
         return await self.crowd.react(story) if self.crowd else None
 
-    async def _finish_reaction(self, story: Story, task: asyncio.Task) -> None:
+    async def _finish_reaction(self, story: Story, task: asyncio.Task) -> dict:
+        """Espera a plateia e soma os pontos. Devolve o que a tela precisa saber."""
         reaction = await task
         change = self.audience.add(reaction, story, self._plays[-1] if self._plays else None)
         self._plays.append(story.play)
         log.info("plateia: %s %+d -> %d | %s", reaction or "por if", change["change"],
                  change["value"], story.text)
-        self._send("audience_changed", change)
-        if self.crowd:
-            model = self.crowd.model
-            self._send("metrics", {
-                "model": model.model, "calls": model.calls, "latency_ms": model.latency_ms,
-                "cost": 0,
-            })
-        await asyncio.sleep(self.config.after_audience)
+        return change
 
-    async def _ask_dealer(self) -> None:
-        """Pede uma regra nova e anuncia. Proposta recusada nao muda nada na mesa."""
-        if self.dealer is None or len(self.rules.live) >= MAX_RULES:
+    def _send_metrics(self, model: Ollama) -> None:
+        self._send("metrics", {
+            "model": model.model, "calls": model.calls, "latency_ms": model.latency_ms, "cost": 0,
+        })
+
+    def _ask_dealer(self) -> None:
+        """Pede a proxima regra, sem esperar a resposta."""
+        played = (self.hand_number - 1) % self.config.hands_per_match + 1
+        if (self.dealer is None or played < self.config.warmup_hands or self._match_over(played)
+                or len(self.rules.live) >= MAX_RULES):
             return
         stacks = [stack or self.config.stack for stack in self.stacks]  # NPC zerado ja volta
-        targets = self.history.targets(stacks)
+        self._targets = self.history.targets(stacks)
+        self._choice = asyncio.create_task(self.dealer.choose(Situation(
+            catalog=self.rules.catalog(self._targets), signals=self.history.signals(stacks),
+            stacks=stacks, targets=self._targets, past=tuple(self.rules.past),
+            live=len(self.rules.live), person=self.reads.summary(HUMAN),
+        )))
+
+    async def _announce_choice(self) -> None:
+        """Espera o Dealer e anuncia. Falha ou proposta recusada nao mudam nada na mesa."""
+        if self._choice is None:
+            return
         self._send("dealer_status", {"status": "thinking"})
-        proposal = await self.dealer.choose(
-            self.rules.catalog(targets), self.history.signals(stacks), stacks
-        )
+        choice, self._choice = self._choice, None
+        try:
+            proposal = await choice
+        except NoAnswer as error:
+            log.warning("Dealer sem resposta: %s", error)
+            self._send("dealer_status", {"status": error.status})
+            await asyncio.sleep(self.config.after_pass)
+            return
+        finally:
+            if self.dealer.model:
+                self._send_metrics(self.dealer.model)
+        log.info("Dealer: %s", proposal or "PASS")
         if proposal is None:
             self._send("dealer_status", {"status": "ok", "intent": "PASS"})
             await asyncio.sleep(self.config.after_pass)
             return
         try:
-            rule = self.rules.propose(proposal, targets)
+            rule = self.rules.propose(proposal, self._targets)
         except InvalidRule as error:
             log.warning("regra recusada: %s", error)
             self._send("dealer_status", {"status": "invalid"})

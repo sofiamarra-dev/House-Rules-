@@ -32,11 +32,12 @@ Abra o endereço que aparecer no terminal. Depois do `npm install`, funciona sem
 
 Ainda não dá para jogar. O front toca uma partida gravada, montada por nós e sem IA. Na vez do jogador, sobe um videocassete com as jogadas e 15 s no visor, mas as teclas ainda não são clicáveis.
 
-O servidor já joga partidas de verdade e as mostra na tela, com os três NPCs e as 8 regras. O modelo local já reage como plateia; falta ele escolher as regras.
+O servidor já joga partidas de verdade e as mostra na tela, com os três NPCs e as 8 regras. O modelo local reage como plateia e escolhe as regras.
 
-Para ver ao vivo, com o front aberto e o Python 3.12 ou mais novo:
+Para ver ao vivo, com o front aberto, o Python 3.12 ou mais novo e o [Ollama](https://ollama.com) aberto (sem ele o jogo anda, mas sem regra nova):
 
 ```
+ollama pull qwen3.5:4b
 pip install fastapi "uvicorn[standard]" pydantic
 cd poker/backend
 python -m uvicorn server.app:app --port 8000

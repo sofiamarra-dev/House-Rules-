@@ -170,7 +170,26 @@ Uma parte por vez, com pytest, nesta ordem:
    - Mão morna (menos de 200 fichas, sem all-in nem blefe) só oferece BORED, MEH e LAUGH.
    - Pontos aumentados em 30/12 (eram +10 e +15): na simulação, quase ninguém escapava. Agora, cerca de 10% de quem é cauteloso e 40% de quem é ousado. Ajustar com gente jogando.
    - Depois da audiência o back envia `metrics`; no fim da partida, `match_ended`.
-7. O Dealer com IA, com o mesmo `choose()` do `RandomDealer`.
+7. **Escrita em 30/12, aguarda a revisão do Yohas.** O Dealer com IA.
+   - `dealer/situation.py` é o que o Dealer sabe (nenhuma carta); `dealer/ai_dealer.py` monta a lista do que é permitido e o modelo escolhe uma linha, como `FOLDS IRIS RAISE TAX` (motivo, alvo, intenção, regra). O motivo só entra quando há mais de um.
+   - O código sorteia quando a regra começa e quanto dura: escrever é a parte lenta, e o JSON completo levava 12 s.
+   - O código tira da lista o que estraga o show: castigar quem está quase fora, ajudar o líder, repetir um efeito das 3 últimas regras, e uma terceira regra seguida em um jogador só.
+   - `PASS` só aparece sem sinal e com regra já na mesa.
+   - Ele começa a pensar enquanto a tela mostra a audiência. Limite de 7,5 s. Falhou ou demorou: `timeout` ou `invalid`, e o jogo segue sem regra nova.
+   - Medido com `qwen3.5:4b`, 27 decisões: mediana de 3,5 s, máximo de 6,4 s, 0 inválidas; os 8 efeitos apareceram, nenhum acima de 19%.
+   - Em 5 perguntas por caso: Iris quase sem fichas, ajuda para ela em 5 de 5; Otto disparado, regra contra ele em 5 de 5. Fraco: Nina pega blefando 3 vezes não recebeu PLAYS OPEN em nenhuma.
+   - Plateia: responder só a palavra, sem o campo `choice`, é mais de 1 s mais rápido, mas quase tudo vira GASP. Ficou com o campo.
+
+### Andamento (atualize a cada etapa: a luz pode cair)
+
+- [x] Código da parte 7 e testes: 292 passam, refeitos em 30/12 depois da queda de luz.
+- [x] Jogo ao vivo no navegador por 1 minuto, com plateia e Dealer reais: 2 regras anunciadas, 0 erros no servidor.
+- [x] README, `CLAUDE.md` da raiz e SDD atualizados. Falta o Yohas passar a mudança para o SDD online.
+- [x] Commit da parte 7, pedido pelo Yohas em 30/12.
+
+**Para debater (levantado em 30/12, sem correção por enquanto, a pedido do Yohas):** o Dealer pode citar o motivo de um jogador e acertar outro. Na partida gravada, `YOU` desistiu 3 vezes seguidas e o BET LIMIT caiu na Nina, com "3 FOLDS IN A ROW" no cartão: parecia que ela tinha desistido. Sugestão: se o motivo tem dono, a regra só pode cair nele ou na mesa toda. Alternativa: o cartão dizer de quem é o motivo, o que mexe no contrato e no front.
+
+- [ ] Teste "tire a IA": 30 decisões gravadas contra o Dealer que sorteia e um de regras fixas. Adiado pelo Yohas até a luz normalizar.
 
 ## Comandos
 

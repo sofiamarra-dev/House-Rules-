@@ -53,8 +53,8 @@ Uma pessoa joga no navegador contra 3 NPCs, com fichas fictícias, num telão. O
 ## Estado em 30/12
 
 - **Front:** em `poker/web/`, toca a gravação provisória `poker/contract/example-front.jsonl`. O que está pronto, o que falta e as dúvidas do formato estão em `FRONT.md`; atualize-o quando o front mudar.
-- **Pronto no backend:** motor da mão, os 8 efeitos com o conferidor, servidor ao vivo, os 3 NPCs com personalidade, a IA como plateia, baralho e avaliador, contrato de mensagens, gravações de exemplo, playground do Dealer e tocador de gravação. O front tocou as gravações 1 e 2 ao vivo pelo tocador, em navegador de teste.
-- **Não iniciado:** Dealer com IA.
+- **Pronto no backend:** motor da mão, os 8 efeitos com o conferidor, servidor ao vivo, os 3 NPCs com personalidade, a IA como plateia, o Dealer com IA (aguarda a revisão do Yohas), baralho e avaliador, contrato de mensagens, gravações de exemplo, playground do Dealer e tocador de gravação. O front tocou as gravações 1 e 2 ao vivo pelo tocador, em navegador de teste.
+- **Falta no Dealer:** o teste "tire a IA" e medir no Mac.
 - O protótipo 2D antigo (HAND SWAP e afins) saiu do repositório: não o recrie nem use como referência.
 
 ## Propostas do backend para o front (28/12)
@@ -90,7 +90,7 @@ O motor decide tudo, o Dealer só propõe, o front só desenha eventos e envia j
 
 - **Backend:** Python 3.12, FastAPI, Uvicorn, Pydantic v2. Ferramentas: uv, Ruff, pytest, Hypothesis.
 - **Motor e avaliador próprios.** PokerKit só como gabarito nos testes sem regras.
-- **LLM:** Ollama. Começar por um modelo de até 3B e comparar com os maiores no Mac (o dossiê indicava `gemma4:12b` e `qwen3.5:9b`; o playground usou `qwen3.5:4b`). `think: false`, `format` com o JSON Schema do Pydantic, temperatura perto de 0,7, timeout de 6 s.
+- **LLM:** Ollama. Começar por um modelo de até 3B e comparar com os maiores no Mac (o dossiê indicava `gemma4:12b` e `qwen3.5:9b`; o playground usou `qwen3.5:4b`). `think: false`, `format` com o JSON Schema do Pydantic, temperatura perto de 0,7, timeout de 6 s (7,5 s para o Dealer, que começa a pensar enquanto a tela mostra a audiência).
 - **Front:** TypeScript, Vite, Three.js, postprocessing, GSAP, Fontsource. Textos em HTML por cima da cena 3D.
 - **Servidor:** `ws://localhost:8000/ws`.
 

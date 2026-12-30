@@ -58,6 +58,14 @@ class Reads:
             return "AGGRESSIVE"
         return "CALLER" if self.aggression(seat) < 0.3 else "ADAPTIVE"
 
+    def summary(self, seat: int) -> str:
+        """Os numeros em uma frase, para o Dealer. So o que todos viram."""
+        def times(what: str) -> int:
+            return self._seen[what, seat]
+        return (f"entrou em {times('entered')} de {self._hands} mãos, aumentou "
+                f"{times('raise')} vezes, desistiu {times('fold')}, foi pega blefando "
+                f"{times('bluff')}")
+
     def looseness(self, seat: int) -> float:
         """0 = comum. Positivo: aposta com qualquer coisa. Negativo: so aposta com mao boa."""
         wild = (self.enters(seat) - ENTERS) + (self.aggression(seat) - AGGRESSION)

@@ -50,6 +50,7 @@ class InvalidRule(ValueError):
 class Evidence:
     signal: str
     value: int
+    seat: int | None = None  # de quem e o sinal, quando e de alguem
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,7 @@ class Rule:
 class RuleBook:
     def __init__(self, seed: int, big_blind: int = 20):
         self.live: list[Rule] = []  # valendo ou esperando o gatilho
+        self.past: list[tuple[str, int | None]] = []  # tudo o que ja entrou: (efeito, lugar)
         self._rng = random.Random(seed)
         self._big_blind = big_blind
         self._count = 0
@@ -153,6 +155,7 @@ class RuleBook:
         )
         self._last_against_human = self._is_against_human(p.effect, seat)
         self.live.append(rule)
+        self.past.append((p.effect, seat))
         return rule
 
     @staticmethod

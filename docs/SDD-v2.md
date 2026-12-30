@@ -117,6 +117,14 @@ Se a audiência cai, o vidro se conserta. Na derrota, a tela fecha de vez e a pe
 
 O Dealer muda só as **regras caóticas**: durante uma mão, na virada de uma rodada de apostas, ou no início da mão. Exemplo: par ganha de trinca.
 
+**Como ele escolhe (30/12, aguarda a revisão do Yohas).** O código lista as regras permitidas naquele momento e o modelo escolhe uma linha: motivo, alvo, intenção e regra. O código sorteia quando ela começa e quanto dura, porque pedir tudo ao modelo levava 12 s; assim, leva cerca de 3,5 s. Antes de perguntar, o código tira da lista:
+
+- castigo para quem está quase sem fichas, e ajuda para o líder;
+- efeito que apareceu nas 3 últimas regras;
+- regra para um jogador só, se as 2 últimas já foram assim.
+
+Se o modelo falhar ou passar de 7,5 s, a mão segue sem regra nova.
+
 ## Objetivo da partida: audiência
 
 Decidido pelo Yohas em 29/12. Substitui os objetivos variados (DOUBLE UP, WIN HANDS, SURVIVE, KNOCKOUT).

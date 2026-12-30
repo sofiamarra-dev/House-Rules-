@@ -135,7 +135,7 @@ class FakeModel:
     def __init__(self, reaction):
         self.reaction = reaction
 
-    async def pick(self, system, user, options, temperature):
+    async def pick(self, system, user, options, temperature, field):
         self.calls += 1
         return self.reaction if self.reaction in options else options[0]
 
@@ -335,12 +335,14 @@ def test_partida_com_regras_sorteadas(seed):
 
 
 class FixedDealer:
+    model = None
+
     def __init__(self, **changes):
         self.proposal = Proposal(**{
             "effect": "DEAD_SUIT", "trigger": "NEXT_HAND", "target": "ALL", "duration": 1,
             "intent": "RAISE_STAKES", "evidence": Evidence("BIG_POT", 50), **changes})
 
-    async def choose(self, catalog, signals, stacks):
+    async def choose(self, table):
         return self.proposal
 
 

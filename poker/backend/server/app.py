@@ -7,7 +7,8 @@ Com HOUSE_AUTOPLAY=1, o computador joga pela pessoa. Serve para ver a mesa andar
 tela ainda nao tem botoes. Com HOUSE_RANDOM_RULES=1, um sorteio faz o papel do Dealer, so
 para testar as regras.
 
-A plateia usa o Ollama com o modelo de HOUSE_MODEL. Sem ele, os pontos saem por `if`.
+A plateia e o Dealer usam o Ollama com o modelo de HOUSE_MODEL. Sem ele, os pontos saem por
+`if` e nao entra regra nova.
 """
 
 import asyncio
@@ -19,10 +20,17 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from ai.ollama import Ollama
 from audience.crowd import Crowd
+from dealer.ai_dealer import AiDealer
 from dealer.random_dealer import RandomDealer
 from server.config import Config
 from server.contract import ROOT
 from server.table import Dealer, Table
+
+
+async def _warm_up(*players: Dealer | Crowd | None) -> None:
+    for player in players:
+        if player and player.model:
+            await player.warm_up()
 
 
 def create_app(
@@ -31,10 +39,9 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.table = Table(config, dealer=dealer, crowd=crowd)
-        warming = asyncio.create_task(crowd.warm_up()) if crowd else None
+        warming = asyncio.create_task(_warm_up(crowd, dealer))
         yield
-        if warming:
-            warming.cancel()
+        warming.cancel()
         app.state.table.close()
 
     app = FastAPI(lifespan=lifespan)
@@ -62,12 +69,13 @@ def create_app(
     return app
 
 
+model = Ollama(os.environ.get("HOUSE_MODEL", "qwen3.5:4b"))
 app = create_app(
     Config(
         autoplay=os.environ.get("HOUSE_AUTOPLAY") == "1",
         recordings=ROOT / "replays" / "live",
     ),
     dealer=RandomDealer(random.randrange(2**31))
-    if os.environ.get("HOUSE_RANDOM_RULES") == "1" else None,
-    crowd=Crowd(Ollama(os.environ.get("HOUSE_MODEL", "qwen3.5:4b"))),
+    if os.environ.get("HOUSE_RANDOM_RULES") == "1" else AiDealer(model),
+    crowd=Crowd(model),
 )

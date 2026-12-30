@@ -72,19 +72,20 @@ class History:
     def signals(self, stacks: Sequence[int]) -> list[Evidence]:
         """Sinais que dispararam, com o numero que aparece na tela."""
         leader = 100 * max(stacks) // sum(stacks)
-        bluffs = max(Counter(s for hand in self._bluffed for s in hand).values(), default=0)
-        folds = max(self._fold_streak)
+        caught = Counter(s for hand in self._bluffed for s in hand)
+        bluffs = [caught[seat] for seat in range(SEATS)]
+        folds = self._fold_streak
         pot = self._last_pot // self._big_blind
         short = min(stacks)
         checks = [
-            ("LEADER_DOMINANCE", leader, leader >= LEADER_PERCENT),
-            ("BLUFF_STREAK", bluffs, bluffs >= BLUFFS),
-            ("FOLD_STREAK", folds, folds >= FOLDS),
-            ("BIG_POT", pot, pot >= BIG_POT_BLINDS),
-            ("SHORT_STACK", short, short <= SHORT_BLINDS * self._big_blind),
-            ("NO_SHOWDOWN", self._quiet_hands, self._quiet_hands >= NO_SHOWDOWN_HANDS),
+            ("LEADER_DOMINANCE", leader, leader >= LEADER_PERCENT, stacks.index(max(stacks))),
+            ("BLUFF_STREAK", max(bluffs), max(bluffs) >= BLUFFS, bluffs.index(max(bluffs))),
+            ("FOLD_STREAK", max(folds), max(folds) >= FOLDS, folds.index(max(folds))),
+            ("BIG_POT", pot, pot >= BIG_POT_BLINDS, None),
+            ("SHORT_STACK", short, short <= SHORT_BLINDS * self._big_blind, stacks.index(short)),
+            ("NO_SHOWDOWN", self._quiet_hands, self._quiet_hands >= NO_SHOWDOWN_HANDS, None),
         ]
-        return [Evidence(name, value) for name, value, fired in checks if fired]
+        return [Evidence(name, value, seat) for name, value, fired, seat in checks if fired]
 
 
 def moves(hand: Hand) -> Iterator[Move]:

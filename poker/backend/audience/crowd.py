@@ -1,9 +1,12 @@
 """A plateia: transforma a historia da mao em reacao e em audiencia."""
 
+import logging
 from dataclasses import dataclass
 
-from ai.ollama import Ollama
+from ai.ollama import NoAnswer, Ollama
 from audience.story import Story
+
+log = logging.getLogger("uvicorn.error")
 
 POINTS = {"BORED": -5, "MEH": 0, "LAUGH": 5, "GASP": 15, "OVATION": 25}
 CALM = ("BORED", "MEH", "LAUGH")  # o que cabe em uma mao morna
@@ -40,7 +43,13 @@ class Crowd:
     async def react(self, story: Story) -> str | None:
         """Uma reacao da lista, ou None se o modelo falhou."""
         options = CALM if story.dull else tuple(POINTS)
-        return await self.model.pick(PROMPT, story.text, options, TEMPERATURE)
+        try:
+            # Sem o campo, a resposta sai em 2 s em vez de 3, mas quase tudo vira GASP
+            return await self.model.pick(
+                PROMPT, story.text, options, TEMPERATURE, field="choice")
+        except NoAnswer as error:
+            log.warning("plateia sem resposta: %s", error)
+            return None
 
 
 @dataclass
