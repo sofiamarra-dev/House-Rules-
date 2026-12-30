@@ -1,0 +1,2 @@
+{"v":1,"seq":0,"t":0,"type":"match_ended","payload":{"result":"TAPED","name":"LEO","hands":12,"style":"BLUFFER"}}
+{"v":1,"seq":1,"t":5000,"type":"menu_state","payload":{"tapes":[{"name":"VERA","style":"AGGRESSIVE"},{"name":"OTTO","style":"CALLER"},{"name":"NINA","style":"BLUFFER"},{"name":"BRUNO","style":"ROCK"},{"name":"IRIS","style":"ADAPTIVE"},{"name":"LEO","style":"BLUFFER"}],"leaderboard":[{"name":"ANA","hands":9}]}}

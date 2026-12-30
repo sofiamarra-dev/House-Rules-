@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playground do Dealer</title>
+<style>
+:root{--ink:#12101A;--shell:#241F36;--paper:#EFE9DA;--muted:#B8B2CC;--amber:#FFC247;--magenta:#FF3D81;--cyan:#2EE6D6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--paper);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1240px;margin:0 auto;padding:24px}
+h1{font-size:28px;margin:0}
+h2{font-size:18px;margin:0 0 4px}
+p{margin:0 0 12px;color:var(--muted)}
+.topo{display:flex;flex-wrap:wrap;gap:16px;align-items:end;margin:16px 0}
+label{display:block;font-size:14px;color:var(--muted)}
+select,input,textarea,button{font:inherit;color:var(--paper);background:var(--ink);border:2px solid #4A4560;border-radius:8px;padding:8px 12px}
+select,textarea{width:100%}
+input[type=number]{width:100%}
+input[type=checkbox]{width:20px;height:20px;vertical-align:middle}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+button{cursor:pointer;background:var(--shell)}
+button.principal{background:var(--amber);color:var(--ink);border-color:var(--amber);font-weight:700}
+button[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan)}
+button:disabled{opacity:.5;cursor:wait}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:820px){.grade{grid-template-columns:1fr}}
+.passo{background:var(--shell);border-radius:16px;padding:20px;min-width:0}
+.passo label{margin-bottom:10px}
+.quem{color:var(--cyan);font-weight:700;font-size:14px}
+.quem.ia{color:var(--magenta)}
+pre{margin:0;background:var(--ink);border-radius:8px;padding:12px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto}
+.quatro{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tela{background:var(--amber);color:var(--ink);border-radius:16px;padding:24px;text-align:center;margin-bottom:12px}
+.tela strong{display:block;font-size:28px;line-height:1.2}
+.tela.vazia{background:var(--ink);color:var(--muted)}
+.erro{color:#FF8A7E;min-height:24px;margin:8px 0}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:8px;border-bottom:1px solid #4A4560;vertical-align:top}
+.larga{margin-top:16px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Playground do Dealer</h1>
+  <p>Mude o que a pessoa fez e veja a informação passar por front, back e modelo. <a href="/plateia" style="color:var(--cyan)">Testar a IA como plateia</a></p>
+
+  <div class="topo">
+    <div style="min-width:220px"><label for="modelo">Modelo</label><select id="modelo"></select></div>
+    <div style="width:150px"><label for="temp">Temperatura</label><input id="temp" type="number" min="0" max="2" step="0.1" value="0.7"></div>
+    <label><input id="pensar" type="checkbox"> Deixar pensar antes (lento)</label>
+    <button id="abaObj" aria-pressed="true">Escolher objetivo</button>
+    <button id="abaReg" aria-pressed="false">Escolher regra caótica</button>
+  </div>
+  <div id="erro" class="erro" role="alert"></div>
+
+  <div class="grade">
+    <section class="passo">
+      <div class="quem">1. FRONT</div>
+      <h2 id="t1">O que a pessoa fez</h2>
+      <p id="d1">No jogo, isto vem dos cliques em fold, call e raise.</p>
+      <div id="entradaObj">
+        <label>Mão 1 <select class="mao"></select></label>
+        <label>Mão 2 <select class="mao"></select></label>
+        <label>Mão 3 <select class="mao"></select></label>
+        <label><input id="frases" type="checkbox"> Enviar em frases, e não só em números</label>
+      </div>
+      <div id="entradaReg" hidden>
+        <div class="quatro">
+          <label>Pessoa <input class="ficha" type="number" min="0" value="3400"></label>
+          <label>Otto <input class="ficha" type="number" min="0" value="600"></label>
+          <label>Nina <input class="ficha" type="number" min="0" value="2000"></label>
+          <label>Iris <input class="ficha" type="number" min="0" value="2000"></label>
+        </div>
+        <div class="quatro">
+          <label>Blefes pegos <input id="blefes" type="number" min="0" value="0"></label>
+          <label>Folds seguidos <input id="folds" type="number" min="0" value="0"></label>
+          <label>Maior pote <input id="pote" type="number" min="0" value="300"></label>
+          <label>Última regra <select id="ultima"><option value="">Nenhuma</option><option>OPEN_HAND</option><option>THIRD_CARD</option><option>DEAD_SUIT</option><option>UPSIDE_DOWN</option><option>SMALL_IS_BIG</option><option>BET_LID</option><option>TABLE_TAX</option><option>BOUNTY</option></select></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="passo">
+      <div class="quem">2. BACK</div>
+      <h2>Conta e resume</h2>
+      <p>Código comum, sem IA. É só isto que o modelo recebe.</p>
+      <pre id="fatos">Clique em “Perguntar ao Dealer”.</pre>
+    </section>
+
+    <section class="passo">
+      <div class="quem ia">3. MODELO</div>
+      <h2>Interpreta e escolhe</h2>
+      <p>As instruções abaixo podem ser editadas. O modelo só pode responder com opções da lista.</p>
+      <textarea id="prompt" rows="9" aria-label="Instruções do modelo"></textarea>
+      <p id="tempo" style="margin:8px 0"></p>
+      <pre id="bruto">A resposta aparece aqui.</pre>
+    </section>
+
+    <section class="passo">
+      <div class="quem">4. BACK CONFERE → 5. FRONT MOSTRA</div>
+      <h2>O que aparece na tela</h2>
+      <p>O texto é nosso. O modelo só escolheu a opção.</p>
+      <div id="tela" class="tela vazia"><strong>…</strong><span></span></div>
+      <pre id="mensagem">A mensagem que vai para a Sofia aparece aqui.</pre>
+    </section>
+  </div>
+
+  <div class="acoes">
+    <button id="uma" class="principal">Perguntar ao Dealer</button>
+    <button id="dez">Repetir 10 vezes</button>
+    <button id="perfis">Comparar 3 perfis (5 vezes cada)</button>
+  </div>
+
+  <section class="passo larga" id="resumo" hidden aria-live="polite">
+    <h2 id="tituloResumo"></h2>
+    <p id="explica"></p>
+    <p id="config" class="quem"></p>
+    <table><thead><tr><th>Situação</th><th>IA</th><th>Com if</th><th>Sorteio</th><th>Tempo médio</th><th>Erros</th></tr></thead><tbody id="linhas"></tbody></table>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const todos = (sel) => [...document.querySelectorAll(sel)];
+let modo = "objetivo", prompts = {};
+
+const PERFIS = {
+  objetivo: {
+    "Com medo": { maos: ["desistiu", "desistiu", "pagou_perdeu"] },
+    "Agressiva": { maos: ["all_in_ganhou", "blefe_pego", "blefe_certo"] },
+    "Equilibrada": { maos: ["desistiu", "pagou_ganhou", "aumentou_ganhou"] },
+  },
+  regra: {
+    "Pessoa disparada": { fichas: [4400, 1200, 1200, 1200], blefes_pegos: 0, folds_seguidos: 0, maior_pote: 300, ultima_regra: "" },
+    "Pessoa quase fora": { fichas: [400, 2600, 2600, 2400], blefes_pegos: 0, folds_seguidos: 0, maior_pote: 300, ultima_regra: "" },
+    "Pessoa blefando": { fichas: [2000, 2000, 2000, 2000], blefes_pegos: 3, folds_seguidos: 0, maior_pote: 900, ultima_regra: "" },
+  },
+};
+
+function entrada() {
+  if (modo === "objetivo") return { maos: todos(".mao").map((s) => s.value) };
+  return {
+    fichas: todos(".ficha").map((i) => Number(i.value)),
+    blefes_pegos: Number($("blefes").value), folds_seguidos: Number($("folds").value),
+    maior_pote: Number($("pote").value), ultima_regra: $("ultima").value,
+  };
+}
+
+async function decidir(dados) {
+  const r = await fetch("/api/decidir", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ modo, modelo: $("modelo").value, prompt: $("prompt").value,
+      temperatura: Number($("temp").value), pensar: $("pensar").checked, em_frases: $("frases").checked, ...dados }),
+  });
+  const saida = await r.json();
+  if (!r.ok) throw new Error(saida.erro || "Algum campo está inválido.");
+  return saida;
+}
+
+function mostrar(s) {
+  $("fatos").textContent = s.enviado;
+  const tela = $("tela");
+  const pintar = (titulo, sub, ok) => {
+    tela.classList.toggle("vazia", !ok);
+    tela.querySelector("strong").textContent = titulo;
+    tela.querySelector("span").textContent = sub;
+  };
+  if (s.sem_sinal) {
+    $("tempo").textContent = "";
+    $("bruto").textContent = "O modelo nem foi chamado: nada na mesa passou dos limites.";
+    $("mensagem").textContent = "";
+    return pintar("NO SIGNAL", "O jogo segue sem regra nova", false);
+  }
+  $("tempo").textContent = `Respondeu em ${(s.ms / 1000).toFixed(1)} s, entre ${s.opcoes.length} opções.` + (s.ms > 6000 ? " Passou do limite de 6 s." : "");
+  $("bruto").textContent = s.bruto || "(resposta vazia)";
+  if (s.problema) {
+    $("mensagem").textContent = "Recusado pelo back: " + s.problema;
+    return pintar("NO NEW RULE", "O jogo segue sem travar", false);
+  }
+  $("mensagem").textContent = JSON.stringify(s.mensagem, null, 2);
+  pintar(s.tela, s.motivo, true);
+}
+
+function contar(lista) {
+  const c = {};
+  for (const x of lista) c[x] = (c[x] || 0) + 1;
+  return Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} (${n}x)`).join(", ") || "–";
+}
+
+async function rodada(nome, dados, vezes, avisar) {
+  const linha = $("linhas").insertRow();
+  const celulas = [nome, "…", "", "", "", ""].map((t) => { const c = linha.insertCell(); c.textContent = t; return c; });
+  const ia = [], sorteio = [], tempos = []; let erros = 0;
+  for (let i = 0; i < vezes; i++) {
+    avisar();
+    const s = await decidir(dados);
+    mostrar(s);
+    sorteio.push(s.sorteio);
+    if (s.sem_sinal) { ia.push("não chamada"); } else { tempos.push(s.ms); s.problema ? erros++ : ia.push(s.escolha); }
+    const media = tempos.length ? (tempos.reduce((a, b) => a + b, 0) / tempos.length / 1000).toFixed(1) + " s" : "–";
+    [contar(ia), s.com_if, contar(sorteio), media, String(erros)].forEach((t, j) => (celulas[j + 1].textContent = t));
+  }
+}
+
+async function executar(tarefa) {
+  const botoes = todos("button");
+  botoes.forEach((b) => (b.disabled = true));
+  $("erro").textContent = "";
+  const original = $("uma").textContent;
+  $("uma").textContent = "Dealer pensando…";
+  try { await tarefa(); } catch (e) { $("erro").textContent = e.message; }
+  $("uma").textContent = original;
+  botoes.forEach((b) => (b.disabled = false));
+}
+
+function abrirResumo(titulo, texto) {
+  $("resumo").hidden = false; $("linhas").replaceChildren();
+  $("tituloResumo").textContent = titulo; $("explica").textContent = texto;
+  const formato = modo === "regra" ? "números" : $("frases").checked ? "frases" : "números";
+  $("config").textContent = `Teste: ${$("modelo").value} · temperatura ${$("temp").value} · enviado em ${formato}` + ($("pensar").checked ? " · pensando" : "");
+}
+
+$("uma").onclick = () => executar(async () => mostrar(await decidir(entrada())));
+$("dez").onclick = () => executar(async () => {
+  abrirResumo("Mesma situação, 10 vezes", "Se der sempre a mesma resposta, a IA está previsível. Se der tudo misturado, parece sorteio.");
+  let n = 0;
+  await rodada("A sua", entrada(), 10, () => ($("uma").textContent = `Pergunta ${++n} de 10…`));
+});
+$("perfis").onclick = () => executar(async () => {
+  abrirResumo("Situações diferentes", "A IA vale a pena se a escolha dela muda de uma linha para outra, e faz sentido para cada uma.");
+  let n = 0;
+  for (const [nome, dados] of Object.entries(PERFIS[modo])) {
+    await rodada(nome, dados, 5, () => ($("uma").textContent = `Pergunta ${++n} de 15…`));
+  }
+});
+
+function trocar(novo) {
+  prompts[modo] = $("prompt").value;
+  modo = novo;
+  $("prompt").value = prompts[modo];
+  $("abaObj").setAttribute("aria-pressed", modo === "objetivo");
+  $("abaReg").setAttribute("aria-pressed", modo === "regra");
+  $("entradaObj").hidden = modo !== "objetivo";
+  $("entradaReg").hidden = modo !== "regra";
+  $("t1").textContent = modo === "objetivo" ? "O que a pessoa fez" : "Como está a mesa";
+  $("d1").textContent = modo === "objetivo" ? "No jogo, isto vem dos cliques em fold, call e raise." : "Da mão 4 em diante. No jogo, o motor já sabe estes números.";
+  $("resumo").hidden = true;
+  limpar();
+}
+
+function limpar() {
+  $("fatos").textContent = "Clique em “Perguntar ao Dealer”.";
+  $("tempo").textContent = "";
+  $("bruto").textContent = "A resposta aparece aqui.";
+  $("mensagem").textContent = "A mensagem que vai para a Sofia aparece aqui.";
+  const tela = $("tela");
+  tela.classList.add("vazia");
+  tela.querySelector("strong").textContent = "…";
+  tela.querySelector("span").textContent = "";
+}
+$("abaObj").onclick = () => trocar("objetivo");
+$("abaReg").onclick = () => trocar("regra");
+
+(async () => {
+  const d = await (await fetch("/api/inicio")).json();
+  prompts = d.prompts;
+  try { prompts = { ...prompts, ...JSON.parse(localStorage.getItem("prompts") || "{}") }; } catch {}
+  $("prompt").value = prompts.objetivo;
+  $("prompt").oninput = () => {
+    prompts[modo] = $("prompt").value;
+    try { localStorage.setItem("prompts", JSON.stringify(prompts)); } catch {}
+  };
+  $("erro").textContent = d.erro || "";
+  for (const m of d.modelos) $("modelo").add(new Option(m, m));
+  todos(".mao").forEach((s, i) => {
+    for (const [k, t] of Object.entries(d.jogadas)) s.add(new Option(t, k));
+    s.value = ["desistiu", "desistiu", "pagou_perdeu"][i];
+  });
+})();
+</script>
+</body>
+</html>

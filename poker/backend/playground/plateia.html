@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A IA como plateia</title>
+<style>
+:root{--ink:#12101A;--shell:#241F36;--paper:#EFE9DA;--muted:#B8B2CC;--amber:#FFC247;--cyan:#2EE6D6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--paper);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:24px}
+h1{font-size:28px;margin:0}h2{font-size:18px;margin:0 0 8px}
+p{margin:4px 0 12px;color:var(--muted)}a{color:var(--cyan)}
+label{display:block;font-size:14px;color:var(--muted)}
+select,input,textarea,button{font:inherit;color:var(--paper);background:var(--ink);border:2px solid #4A4560;border-radius:8px;padding:8px 12px}
+textarea{width:100%}:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+button{cursor:pointer;background:var(--amber);color:var(--ink);border-color:var(--amber);font-weight:700}button:disabled{opacity:.5;cursor:wait}
+.linha{display:flex;flex-wrap:wrap;gap:16px;align-items:end;margin:16px 0}
+.par{background:var(--shell);border-radius:16px;padding:20px;margin-top:16px}
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:760px){.dois{grid-template-columns:1fr}}
+.nota{font-size:24px;font-weight:700;margin-top:8px}.det{color:var(--muted);font-size:14px;min-height:22px;overflow-wrap:anywhere}
+.placar{font-size:24px;font-weight:700;color:var(--amber);min-height:36px}.erro{color:#FF8A7E;min-height:24px}
+.ok{color:var(--cyan)}.ruim{color:#FF8A7E}
+</style>
+</head>
+<body>
+<main>
+  <h1>A IA como plateia</h1>
+  <p>Em cada par, um <b>if</b> daria os mesmos pontos às duas histórias. A IA só vale a pena se perceber qual diverte mais. <a href="/">Voltar ao playground</a></p>
+  <div class="linha">
+    <div><label for="modelo">Modelo</label><select id="modelo"></select></div>
+    <div><label for="temp">Temperatura</label><input id="temp" type="number" min="0" max="2" step="0.1" value="0.7" style="width:110px"></div>
+    <div><label for="vezes">Vezes por história</label><input id="vezes" type="number" min="1" max="10" value="3" style="width:110px"></div>
+    <button id="rodar">Julgar tudo</button>
+  </div>
+  <label for="prompt">Instruções da plateia</label>
+  <textarea id="prompt" rows="10"></textarea>
+  <div id="erro" class="erro" role="alert"></div>
+  <div id="placar" class="placar" aria-live="polite"></div>
+  <div id="tempos" class="det"></div>
+  <div id="pares"></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const cria = (tag, classe, texto = "") => { const e = document.createElement(tag); e.className = classe; e.textContent = texto; return e; };
+let pares = [];
+
+function desenhar() {
+  for (const p of pares) {
+    const caixa = cria("section", "par"), dois = cria("div", "dois");
+    caixa.append(cria("h2", "", `${p.lance}: o if daria ${p.if > 0 ? "+" : ""}${p.if} para as duas`), dois);
+    p.tela = {};
+    for (const lado of ["a", "b"]) {
+      const col = cria("div", ""), txt = cria("textarea", ""), nota = cria("div", "nota", "–"), det = cria("div", "det");
+      txt.rows = 5; txt.value = p[lado]; txt.setAttribute("aria-label", `História ${lado.toUpperCase()}`);
+      col.append(txt, nota, det); dois.append(col); p.tela[lado] = { txt, nota, det };
+    }
+    p.tela.fim = cria("div", "det", `Esperado: a ${p.melhor === "a" ? "da esquerda" : "da direita"} diverte mais.`);
+    caixa.append(p.tela.fim); $("pares").append(caixa);
+  }
+}
+
+function mostrarTempos(partes) {
+  const m = (c) => partes.reduce((x, t) => x + t[c], 0) / partes.length, s = (c) => (m(c) / 1000).toFixed(1) + " s";
+  $("tempos").textContent = `Média por resposta: conexão ${s("conexao")} · carregar ${s("carregar")} · ler ${s("ler")} (${m("tokens_lidos").toFixed(0)} tokens) · escrever ${s("escrever")} (${m("tokens_escritos").toFixed(0)} tokens)`;
+}
+
+async function julgar(historia) {
+  const r = await fetch("/api/julgar", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ modelo: $("modelo").value, prompt: $("prompt").value, historia, temperatura: Number($("temp").value) }) });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.erro || "Algum campo está inválido.");
+  return d;
+}
+
+$("rodar").onclick = async () => {
+  const vezes = Math.min(10, Math.max(1, Number($("vezes").value) || 3)), total = pares.length * 2 * vezes;
+  let n = 0, certos = 0, erros = 0; const tempos = [], partes = []; $("tempos").textContent = "";
+  $("rodar").disabled = true; $("erro").textContent = "";
+  for (const p of pares) { for (const l of ["a", "b"]) { p.tela[l].nota.textContent = "–"; p.tela[l].det.textContent = ""; } p.tela.fim.className = "det"; }
+  try {
+    for (const p of pares) {
+      const media = {};
+      for (const lado of ["a", "b"]) {
+        const pontos = [], textos = [];
+        for (let i = 0; i < vezes; i++) {
+          $("placar").textContent = `Julgando ${++n} de ${total}…`;
+          const d = await julgar(p.tela[lado].txt.value); tempos.push(d.ms); partes.push(d.tempos); mostrarTempos(partes);
+          if (d.problema) { erros++; continue; }
+          pontos.push(d.pontos); textos.push(d.reacao);
+          media[lado] = pontos.reduce((x, y) => x + y, 0) / pontos.length;
+          p.tela[lado].nota.textContent = `${media[lado] > 0 ? "+" : ""}${media[lado].toFixed(0)} de média`;
+          p.tela[lado].det.textContent = textos.join(" · ");
+        }
+      }
+      const outra = p.melhor === "a" ? "b" : "a", acertou = media[p.melhor] > media[outra], empate = media.a === media.b;
+      if (acertou) certos++;
+      p.tela.fim.className = "det " + (acertou ? "ok" : "ruim");
+      p.tela.fim.textContent = acertou ? "A IA percebeu a diferença." : empate ? "Empate: a IA não viu diferença, igual ao if." : "A IA preferiu a outra.";
+    }
+    $("placar").textContent = `A IA acertou ${certos} de ${pares.length} pares. O if acerta 0. Tempo médio: ${(tempos.reduce((x, y) => x + y, 0) / tempos.length / 1000).toFixed(1)} s. Erros: ${erros}.`;
+  } catch (e) { $("erro").textContent = e.message; $("placar").textContent = ""; }
+  $("rodar").disabled = false;
+};
+
+(async () => {
+  const [ini, pla] = await Promise.all(["/api/inicio", "/api/plateia"].map(async (u) => (await fetch(u)).json()));
+  for (const m of ini.modelos) $("modelo").add(new Option(m, m));
+  $("erro").textContent = ini.erro || ""; $("prompt").value = pla.prompt; pares = pla.pares; desenhar();
+})();
+</script>
+</body>
+</html>

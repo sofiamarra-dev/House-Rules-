@@ -1,26 +1,81 @@
 # House Rules: regras do projeto
 
-Resumo do dossiê "House Rules: bíblia, spec e tasks" (22/12/2026). O dossiê é a fonte da verdade: se um pedido, o código ou o moodboard contrariar o que está aqui, avise e pergunte antes de seguir. Não invente efeito, cor, texto de tela ou recurso fora destas listas.
+Texas Hold'em com 3 NPCs e 1 pessoa. Uma IA local, o **Dealer**, observa a mesa e muda as regras.
+Quem perde vira fita na estante do Dealer. Entrega em **03/01/2027**, sem adiamento.
 
-Responda em português. A interface do jogo é em inglês.
+**O que vale quando houver conflito:**
+
+1. Jogo, backend e Dealer: `docs/SDD-v2.md` e as decisões de 28/12, em `poker/backend/CLAUDE.md`.
+2. Visual da tela: as mudanças da Sofia de 26/12, descritas neste arquivo.
+3. O resto: `docs/DOSSIE-original.md` (22/12).
+
+Os pontos da seção "Propostas do backend para o front" ainda dependem da Sofia: o backend segue a proposta, mas não altere o front sem o aceite dela. Não invente efeito, cor, texto de tela ou recurso fora destas listas.
+
+## Equipe e contexto
+
+Yohas faz o backend, Sofia faz o front, Richard decide e revisa. Responda em português do Brasil. A interface do jogo é em inglês.
+
+**Vai mexer no backend, no motor, nos NPCs ou no Dealer? Leia antes `poker/backend/CLAUDE.md`.**
+
+## Onde está cada coisa
+
+| Caminho | O que é |
+|---|---|
+| `poker/backend/CLAUDE.md` | Contexto só do backend: decisões, Dealer, plano e próximo passo |
+| `docs/SDD-v2.md` | Decisões atuais. **Vale sobre o dossiê** |
+| `docs/DOSSIE-original.md` | Spec original de 22/12: regras, sinais, NPCs, visual |
+| `poker/contract/mensagens.py` | Formato oficial das mensagens (Pydantic) |
+| `poker/contract/exemplo_*.jsonl` | Gravações de exemplo para a Sofia |
+| `poker/backend/playground/` | Testa as escolhas do modelo sem precisar do jogo |
+| `poker/backend/server/tocador.py` | Toca as gravações para o front pelo WebSocket, enquanto o motor não existe |
+
+No repositório:
+
+```
+poker/contract/   schemas e gravações de exemplo
+poker/backend/    server/ playground/   (faltam engine/ rules/ npc/ dealer/)
+poker/web/        scene/ ui/ fx/ replay/ assets/
+poker/replays/    gravações                             (ainda não existe)
+```
+
+O SDD também existe como documento online, e `docs/SDD-v2.md` é uma cópia de 28/12.
+Se uma decisão mudar aqui, atualize a cópia e lembre o Yohas de atualizar o online.
 
 ## O que é
 
-Mesa de Texas Hold'em com 3 NPCs (Otto, Nina e Iris), um jogador (YOU) e fichas fictícias. Uma IA, o **Dealer**, lê a mesa e muda as regras. É uma demo para telão: roda sozinha, em ciclo. Por enquanto o jogador é simulado: as jogadas vêm da gravação e o único clique é olhar as próprias cartas.
+Uma pessoa joga no navegador contra 3 NPCs, com fichas fictícias, num telão. O Dealer não ocupa lugar nem joga cartas. Hoje o front ainda simula o jogador: as jogadas vêm da gravação e o único clique é olhar as próprias cartas.
 
-**Mudanças pedidas pela Sofia em 26/12/2026, que o dossiê ainda não traz:** 3 NPCs + jogador no lugar de 5 NPCs; mesa na largura toda, sem painéis laterais: fichas dos NPCs escritas junto da pilha, as do jogador numa barra no topo e as regras ativas em cartões no canto direito; Dealer ilustrado, da cintura para cima, na cabeceira; NPCs ilustrados; frase fixa `“My house. My rules.”`, nunca gerada pelo modelo; carta `CHAOS` na mão do Dealer, que é o verso da carta da regra nova e não tem efeito no jogo; cenário atrás da mesa (`scene/backdrop.ts`), que some na regra nova: cortina de palco por padrão, com `city` e `tvs` em teste por `?bg=` até a Sofia escolher. Nestes pontos vale este arquivo.
+**Mudanças visuais pedidas pela Sofia em 26/12, que o dossiê não traz:** mesa na largura toda, sem painéis laterais: fichas dos NPCs escritas junto da pilha, as do jogador numa barra no topo e as regras ativas em cartões no canto direito; Dealer ilustrado, da cintura para cima, na cabeceira; NPCs ilustrados; frase fixa `“My house. My rules.”`, nunca gerada pelo modelo; carta `CHAOS` na mão do Dealer, que é o verso da carta da regra nova e não tem efeito no jogo; cenário atrás da mesa (`scene/backdrop.ts`), que some na regra nova: cortina de palco por padrão, com `city` e `tvs` em teste por `?bg=` até a Sofia escolher.
 
 **Fora do escopo:** multiplayer, dinheiro real, chat, voz, mobile.
 
-## Estado atual do repositório
+## Estado em 28/12
 
-Todo o código da demo fica em `poker/`. O protótipo 2D antigo (HAND SWAP e afins) saiu do repositório: não o recrie nem use como referência.
+- **Front:** em `poker/web/`, toca a gravação provisória `poker/contract/example-front.jsonl`. O que está pronto, o que falta e as dúvidas do formato estão em `FRONT.md`; atualize-o quando o front mudar.
+- **Pronto no backend:** contrato de mensagens, gravações de exemplo, playground do Dealer e tocador de gravação. O front tocou as gravações 1 e 2 ao vivo pelo tocador, em navegador de teste.
+- **Não iniciado:** motor, avaliador, efeitos, NPCs, Dealer e servidor real.
+- O protótipo 2D antigo (HAND SWAP e afins) saiu do repositório: não o recrie nem use como referência.
 
-O front está em `poker/web/` e toca a gravação provisória `poker/contract/example-front.jsonl`. O backend ainda não existe. O que está pronto, o que falta e as dúvidas do formato das mensagens estão em `FRONT.md`; atualize-o quando o front mudar.
+## Propostas do backend para o front (28/12)
+
+Definidas pelo Yohas. **Aguardam a Sofia**, que pode aceitar ou não. Ao decidir, tire a linha daqui e corrija o resto do arquivo.
+
+| Tema | Proposta do backend | O que muda no front |
+|---|---|---|
+| Cartas dos NPCs | `cards_dealt` com `[null, null]` (3 `null` com EXTRA CARD) e `visible: false`. Os valores só vêm quando a carta é revelada: no showdown, por OPEN HAND ou se o NPC escolher mostrar | Nada: já desenha cartas viradas |
+| Cartas da pessoa | Assento 0 com os valores e `visible: false`, ou seja, viradas na mesa | Nada: já mostra no clique |
+| Mostrar as cartas | No fim da mão, quem desistiu ou ganhou sem showdown pode escolher mostrar. A pessoa envia `show_cards`; o backend revela com `visible: true` | Um botão para a pessoa escolher, com texto a definir |
+| Blinds | Pagos à vista, com uma `action` do tipo `post_blind` para cada um, para ficar didático. O pagamento é automático | Parar de descontar no `hand_started`; tratar `post_blind` sem marcar que o assento já agiu; definir o texto na tela |
+| Assentos | 0 é a pessoa. O backend sorteia 3 dos 5 NPCs e os lugares, com a semente da sessão, e envia os nomes no `table_snapshot` | Escolher desenho e cor pelo **nome**, não pelo assento (hoje fixo em `SEAT_NAMES`) |
+| Bruno e Vera | Entram no sorteio quando tiverem desenho. Até lá, só Otto, Nina e Iris | Desenhar os dois e dar ao Bruno uma cor diferente da pessoa |
+| Falas do Dealer | Pode falar em primeira pessoa, com frases fixas escritas pela equipe, em inglês. Nunca texto do modelo | Decidir onde a frase aparece |
+| Mensagens novas | `turn_started`, `player_action`, `audience_changed` e outras do SDD | Tratar as que chegam e enviar as jogadas |
+
+O formato oficial é `poker/contract/mensagens.py`; `poker/web/replay/events.ts` é um rascunho e deve seguir o oficial.
 
 ## Inegociáveis
 
-1. Sem chat, balões, primeira pessoa ou campo de resposta. Nenhum texto do LLM vai para a tela: ele devolve JSON com opções de um catálogo fechado.
+1. Sem chat, balões ou campo de resposta. O Dealer pode falar em primeira pessoa, só com frases fixas escritas pela equipe. Nenhum texto do LLM vai para a tela: ele devolve JSON com opções de um catálogo fechado.
 2. Teste "tire a IA": se regra fixa ou sorteio der o mesmo efeito, o desenho está errado.
 3. 100% local (Ollama), sem internet, em MacBook M4/M5 de 24 GB. Fontes e assets no repositório, nada de CDN.
 4. Modo ao vivo e replay, trocados por atalho e identificados na tela.
@@ -28,24 +83,18 @@ O front está em `poker/web/` e toca a gravação provisória `poker/contract/ex
 6. Telão 16:9, tela cheia, rodapé com modelo, chamadas, latência e custo.
 7. Arte original. Nada copiado do Balatro nem baixado de jogo, marca ou série. O logo da Eldorado é o oficial, sem alteração; nunca redesenhar.
 8. Projeto independente do `core/`, com o mesmo formato de replay e rodapé.
-9. Nunca cortar: os 8 efeitos, os 3 NPCs e o replay.
+9. Nunca cortar: os 8 efeitos, os 3 NPCs da mesa e o replay.
+10. O valor de carta escondida de NPC nunca vai para o front.
 
 ## Arquitetura
 
-O motor decide tudo, o Dealer só propõe, o front só desenha eventos.
+O motor decide tudo, o Dealer só propõe, o front só desenha eventos e envia jogadas, que o motor confere. Desenvolvimento em Windows; a demo roda em Mac.
 
 - **Backend:** Python 3.12, FastAPI, Uvicorn, Pydantic v2. Ferramentas: uv, Ruff, pytest, Hypothesis.
 - **Motor e avaliador próprios.** PokerKit só como gabarito nos testes sem regras.
-- **LLM:** Ollama com `gemma4:12b` (desafiante `qwen3.5:9b`), `format` com o JSON Schema do Pydantic, temperatura perto de 0,7, timeout de 6 s.
+- **LLM:** Ollama. Começar por um modelo de até 3B e comparar com os maiores no Mac (o dossiê indicava `gemma4:12b` e `qwen3.5:9b`; o playground usou `qwen3.5:4b`). `think: false`, `format` com o JSON Schema do Pydantic, temperatura perto de 0,7, timeout de 6 s.
 - **Front:** TypeScript, Vite, Three.js, postprocessing, GSAP, Fontsource. Textos em HTML por cima da cena 3D.
 - **Servidor:** `ws://localhost:8000/ws`.
-
-```
-poker/contract/   schemas e gravações de exemplo
-poker/backend/    engine/ rules/ npc/ dealer/ server/
-poker/web/        scene/ ui/ fx/ replay/ assets/
-poker/replays/    gravações
-```
 
 Sofia: design, mesa, animação e replay (`poker/web/`). Yohas: motor, regras, NPCs, Dealer e servidor, além da base 3D inicial (Y10) e das mensagens em código (Y1). O formato das mensagens é dos dois: não mude sem avisar.
 
@@ -73,17 +122,23 @@ Sofia: design, mesa, animação e replay (`poker/web/`). Yohas: motor, regras, N
 
 ### Invariantes (o validador rejeita a regra que quebrar)
 
-1. A soma de fichas nunca muda e nenhum stack fica negativo.
+1. A soma de fichas nunca muda **durante** uma mão e nenhum stack fica negativo. Entre mãos, a volta de um NPC quebrado soma 2.000.
 2. Todo jogador ativo tem ao menos uma ação legal.
 3. Regra só entra entre streets, nunca no meio de uma rodada de apostas.
 4. No máximo 2 regras ativas. `UPSIDE_DOWN` e `SMALL_IS_BIG` não coexistem.
 5. TAX e WANTED são limitados ao stack do alvo.
 6. O mesmo efeito não se repete em mãos seguidas.
 
+## Objetivo e valores em teste
+
+- O **objetivo** é um só: atingir a meta de audiência, somada pelo motor a cada mão. Quem atinge sai na hora (Yohas, 29/12; ver `docs/SDD-v2.md`).
+- As **regras caóticas** mudam durante a mão, só na virada entre rodadas de apostas. A roleta mostra só essas regras.
+- Valores ainda em teste (tempo por jogada, mãos de observação) ficam em configuração.
+
 ## Dealer (a IA)
 
-- Chamado uma vez ao fim de cada mão, em segundo plano. A regra entra no gatilho da mão seguinte. Com 2 regras ativas, não é chamado.
-- Recebe os sinais medidos pelo motor, as 6 últimas regras e o catálogo legal do momento.
+- Chamado ao fim de cada mão, em segundo plano (detalhes em `poker/backend/CLAUDE.md`). A regra entra no gatilho seguinte. Com 2 regras ativas, não é chamado.
+- Recebe os sinais medidos pelo motor, o resumo da pessoa, as 6 últimas regras e o catálogo legal do momento. Nunca as cartas de ninguém.
 - `intent`: `PUNISH_LEADER`, `RESCUE_SHORT`, `EXPOSE`, `RAISE_STAKES`, `COOL_DOWN` ou `PASS` (com `rule` nulo).
 
 ```json
@@ -95,32 +150,39 @@ Sofia: design, mesa, animação e replay (`poker/web/`). Yohas: motor, regras, N
 |---|---|---|
 | `LEADER_DOMINANCE` | 40% das fichas ou mais | 46% OF ALL CHIPS |
 | `BLUFF_STREAK` | 2+ blefes revelados do mesmo jogador em 10 mãos | 3 BLUFFS CAUGHT |
-| `FOLD_STREAK` | 5 folds seguidos de um jogador | 5 FOLDS IN A ROW |
+| `FOLD_STREAK` | 3 folds seguidos de um jogador | 3 FOLDS IN A ROW |
 | `BIG_POT` | pote de 40 big blinds ou mais | POT IS 62 BIG BLINDS |
 | `SHORT_STACK` | 20 big blinds ou menos | ONLY 180 CHIPS LEFT |
-| `NO_SHOWDOWN` | 5 mãos seguidas sem mostrar cartas | 5 HANDS, NO SHOWDOWN |
+| `NO_SHOWDOWN` | 3 mãos seguidas sem showdown | 3 HANDS, NO SHOWDOWN |
 
 **Critério "tire a IA"**, em 30 decisões gravadas, comparadas com um Dealer aleatório e um de regras fixas: nenhum efeito passa de 35%; todo sinal citado existe no estado enviado; há decisões entre 2 ou mais sinais concorrentes; o mesmo estado com históricos diferentes gera regras diferentes em parte dos casos; Richard aponta a fita do LLM sem rótulo.
 
-**Personagem:** ilustração em SVG (`ui/dealer-art.ts`) a partir do desenho da Sofia: cabeça de TV, colete vinho, terno. Não fala; a frase na borda da mesa é fixa. Rosto vindo dos dados: estática em `thinking`, uma expressão por `effect` da regra mais recente (pedido da Sofia; a `intent` aparece no carimbo), barras de cor em `timeout` ou `invalid`. Vira para o lado do jogador citado e bate a carta.
+**Personagem:** ilustração em SVG (`ui/dealer-art.ts`) a partir do desenho da Sofia: cabeça de TV, colete vinho, terno. Fala só por frases fixas da equipe, como a da borda da mesa. Rosto vindo dos dados: estática em `thinking`, uma expressão por `effect` da regra mais recente (pedido da Sofia; a `intent` aparece no carimbo), barras de cor em `timeout` ou `invalid`. Vira para o lado do jogador citado e bate a carta.
 
 ## NPCs e partida
 
-| Assento | NPC | Perfil | Cor |
+Assento 0 é a pessoa (`YOU`, `#EFE9DA`). Os assentos 1 a 3 são sorteados a cada partida.
+
+| NPC | Perfil | Cor | Desenho no front |
 |---|---|---|---|
-| 0 | YOU | Jogador (simulado) | `#EFE9DA` |
-| 1 | Otto | Paga muito, aumenta pouco | `#3CCB5A` |
-| 2 | Nina | Blefadora, pressiona | `#FF8A3D` |
-| 3 | Iris | Adapta pela leitura da mesa | `#5B8CFF` |
+| Otto | Paga muito, aumenta pouco | `#3CCB5A` | pronto |
+| Nina | Blefadora, pressiona | `#FF8A3D` | pronto |
+| Iris | Adapta pela leitura da mesa | `#5B8CFF` | pronto |
+| Bruno | Só joga mão boa | `#EFE9DA` (igual à de `YOU`) | falta |
+| Vera | Entra pouco, aposta forte | `#9B8CFF` | falta |
 
 - NPCs jogam por cálculo e personalidade, **sem LLM e sem trapaça**: só veem cartas que a regra revelou. Decisão em até 300 ms.
 - Preflop pela fórmula de Chen; do flop em diante, equity por Monte Carlo (500 a 1.000 amostras) com o mesmo avaliador do jogo. Se a regra ativa altera a avaliação (como naipe morto ou pior mão vence), equity também no preflop.
-- Depois: pot odds e posição, leitura dos adversários, personalidade e ruído.
+- Depois: pot odds e posição, leitura dos adversários, personalidade e ruído. O NPC não erra de propósito.
 - Stack 2.000, blinds 10/20 fixos, no-limit, uma ação a cada 1,2 s.
-- Quem quebra volta com stack novo na mão seguinte; a mesa reinicia a cada 30 mãos.
-- Cartas viradas para baixo até o showdown ou uma regra revelar. O jogador clica nas dele para olhar; elas voltam viradas em 3 s.
+- NPC que quebra volta com 2.000 na mão seguinte. A pessoa que quebra perde a partida e vira fita.
+- A partida tem no máximo 10 mãos, em configuração: 1 de aquecimento e caos da mão 2 em diante. Acaba antes se a pessoa atingir a meta de audiência ou zerar as fichas.
+- **Mostrar cartas no fim da mão:** no showdown, quem ainda está na mão mostra. Quem desistiu, ou ganhou porque todos desistiram, só mostra se escolher. O backend revela com `cards_dealt` e `visible: true`.
+- Até lá, cartas viradas para baixo, salvo se uma regra revelar. O jogador clica nas dele para olhar; elas voltam viradas em 3 s.
 
 ## Formato das mensagens
+
+O formato oficial é `poker/contract/mensagens.py`. A tabela abaixo é a do dossiê, que o front lê hoje; as mensagens novas estão no SDD, em "O que muda nas mensagens".
 
 Mesmo envelope no WebSocket e em cada linha da gravação JSONL. Fecha em 26/12; depois, só muda com aviso na daily.
 
@@ -169,7 +231,7 @@ Programa noturno de TV, seco e teatral. Falha de imagem é evento (regra nova, t
 | `--metal` | `#4A4560` | Pescoço e peças do Dealer |
 | `--ok` | `#3CCB5A` | Verde das barras de cor |
 
-Assentos: `--npc-you`, `--npc-otto`, `--npc-nina`, `--npc-iris`. Tokens em `poker/web/ui/tokens.css`.
+Assentos: `--npc-you`, `--npc-otto`, `--npc-nina`, `--npc-iris`. `--npc-bruno` e `--npc-vera` também existem. Tokens em `poker/web/ui/tokens.css`.
 
 ### Fontes
 
@@ -263,3 +325,12 @@ Todo cartão: roda na branch principal, aceite verificado, passa no Ruff e nos t
 6. Níveis do VHS (fica um só)
 
 Depois do teste geral de 03/01/2027, só correção de falha.
+
+## Ainda sem confirmação do Richard
+
+- Objetivo único por audiência, no lugar da regra de vitória que muda a cada partida
+- Quem monta a mesa 3D
+- Menu com replay ao fundo quando ninguém joga
+- Dealer falar em primeira pessoa (o Yohas é a favor, com frases fixas)
+
+O grupo ainda vai rever as regras com todos presentes. Não trate estes pontos como decididos.

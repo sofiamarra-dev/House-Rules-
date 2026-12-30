@@ -1,0 +1,135 @@
+# House Rules: contexto do backend
+
+Só o que interessa a quem mexe em `poker/backend/`. O `CLAUDE.md` da raiz continua valendo: regras do jogo, efeitos, sinais, NPCs, mensagens e propostas para o front estão lá. Não repita aqui o que já está na raiz.
+
+Se uma decisão mudar, atualize este arquivo e `docs/SDD-v2.md`. Se ela afetar o front, atualize também a raiz.
+
+## Com quem você está trabalhando
+
+Yohas ("Dunstable" no Discord) faz o **backend**: motor, regras, NPCs, Dealer e servidor.
+Sofia faz o front. Richard ("richas") decide e revisa.
+
+- Responda em português do Brasil. A interface do jogo é em inglês.
+- Explique do básico, com exemplos numéricos, e uma pergunta por vez.
+- Ele conhece Python e FastAPI. Está aprendendo poker, WebSocket e IA. Nunca usou Three.js.
+- Ao terminar uma parte, diga como rodar e o que ele deve ver.
+
+## Decisões do backend (28/12, fechadas com o Yohas)
+
+- Cada um começa com **2.000** fichas, como no dossiê, blinds 10/20. Total de 8.000. Valores se ajustam só na fase final.
+- NPC que zera volta na mão seguinte com 2.000: ele já é uma fita. A soma só não muda **durante** uma mão.
+- São 5 NPCs (Nina, Otto, Bruno, Vera, Iris). 3 jogam por partida, com sorteio de quem joga e em qual assento. A troca é entre partidas.
+- NPC é um código só com números de personalidade. Não erra de propósito: cada um tem uma fraqueza que dá para explorar.
+- **Objetivo único (29/12):** atingir a meta de audiência e sair na hora. Pontuação e dúvidas em `docs/SDD-v2.md`, "Objetivo da partida: audiência". O motor soma, sem IA. Não há mais objetivo escolhido por `if`.
+- Depois do fold da pessoa, os NPCs jogam sem pausa e as animações aceleram.
+- Partida salva no backend. Recarregar a página não para o relógio da jogada.
+- O Dealer busca caos e diversão. Não recebe as cartas de ninguém.
+- Modelo: começar por um de até 3B e comparar com os maiores no Mac. O motor só oferece opções permitidas.
+- **Mostrar cartas no fim da mão:** no showdown, quem ainda está na mão mostra. Quem desistiu, ou ganhou porque todos desistiram, só mostra se escolher. O backend revela com `cards_dealt` e `visible: true`.
+- A escolha vem depois que a mão acaba, para não dar informação a quem ainda joga. Sem resposta, as cartas ficam escondidas.
+- A pessoa escolhe por uma mensagem nova, `show_cards` (nome proposto). O NPC escolhe pela personalidade.
+- Blefe mostrado por escolha conta em `BLUFF_STREAK`. Mostrar por escolha não conta como showdown em `NO_SHOWDOWN`.
+
+O contrato fica em `poker/contract/mensagens.py`. Cartas viradas de NPC vão como `null`, as da pessoa vão com valor, e o contrato recusa o contrário.
+
+## Quando o Dealer age (28/12)
+
+O Yohas quer que o Dealer **pareça analisar cada movimento** da pessoa. São três camadas:
+
+1. **A cada clique:** o back atualiza o resumo da pessoa (sem IA) e manda `dealer_status` com `focus_seat`, para o Dealer olhar e reagir.
+2. **No fim de cada mão:** o back envia o resumo atualizado ao modelo, que escolhe a regra seguinte.
+3. **Depois, se der tempo:** chamar o modelo em segundo plano durante a mão, para a regra cair na próxima virada de rodada. Uma chamada por vez. Se não responder a tempo, segue sem regra.
+
+O modelo não tem histórico: tudo vai no resumo, com o total da partida e o último movimento.
+A partida tem no máximo 10 mãos, em configuração: 1 de aquecimento e caos da mão 2 em diante. Acaba antes se a pessoa atingir a meta de audiência ou zerar as fichas.
+
+**Prioridade do Yohas (29/12):** o modelo precisa ser melhor que `if`/`else`. A IA como plateia passou no teste e entra no jogo (ver SDD).
+
+## Playground do Dealer (`poker/backend/playground/`)
+
+`python -m uvicorn playground:app --port 8001`, com o Ollama aberto. Achados até agora, com 5 perguntas por perfil:
+
+- Formato: 0 erros em 60 respostas. Tempo: cerca de 3 s no PC do Yohas (RX 6600).
+- Com `think: false`. Pensando, o modelo escreve demais.
+- Acertos na escolha do objetivo: 3 de 15 com a instrução original e 8 de 15 com a reescrita.
+- Não ofereça uma opção sem enviar o dado para escolher (era o caso do KNOCKOUT).
+- Um terceiro teste deu 8 de 15 de novo, provavelmente ainda com números. Enviar em frases (caixa na tela) continua sem teste.
+- O mesmo teste varia de uma rodada para outra. Com 5 perguntas por perfil, diferenças de 1 ou 2 são ruído.
+- Modelo usado: `qwen3.5:4b`, temperatura 0.7.
+- A escolha de objetivo saiu do jogo em 29/12. A IA escolhe só as regras caóticas; a aba de objetivo do playground ficou sem uso.
+- Regras caóticas, 1 teste (15 respostas, 0 erros, 3,4 s): boa com a pessoa disparada (4 de 5 miram nela) e blefando (4 de 5 OPEN_HAND nela).
+- Ruim com a pessoa quase sem fichas: nenhuma ajuda para ela, 2 PASS e 1 BET_LID contra ela.
+- Nenhuma regra para todos (DEAD_SUIT, UPSIDE_DOWN, SMALL_IS_BIG) apareceu em 15.
+- Próxima melhoria (proposta): o back filtra as opções antes de perguntar. Não oferecer castigo contra quem está em SHORT_STACK, tirar o PASS quando há sinal, e oferecer só regras para todos se as 2 últimas miraram em um jogador.
+
+### IA como plateia: teste 1 (29/12, `qwen3.5:4b`, temperatura 0.7, 24 respostas)
+
+- Percebeu a diferença em 3 de 4 pares que o `if` pontuaria igual. Foi unânime no all-in com ases contra o all-in com 7 e 2.
+- Falhou no fold covarde: não viu a ironia de largar damas por causa de um blefe.
+- Instável em mãos mornas: ganhar 30 fichas rendeu OVATION uma vez em três.
+- O motivo é pouco confiável: COMEBACK apareceu em 11 de 24, quase sempre sem virada.
+- 0 erros de formato, mas 9,9 s por resposta, acima do limite de 6 s. Antes eram 3 s. Suspeita: rodou no processador; conferir com `ollama ps`.
+
+### IA como plateia: teste 2 (29/12, mesmas histórias, 24 respostas)
+
+- 4 de 4 pares. Somando os dois testes, 7 de 8. O fold das damas foi visto como IRONY em 3 de 3.
+- Continua instável em mãos mornas: ganhar 30 fichas deu GASP, BORED e OVATION. O back deve limitar as reações possíveis nesses casos.
+- COMEBACK em 13 de 24: não mostrar o motivo na tela.
+- 9,0 s por resposta. **O tempo é o que falta resolver** antes de entrar no jogo.
+
+### IA como plateia: testes 3 e 4 (29/12) e tempo
+
+- 4 de 4 e 3 de 4 pares. No total dos quatro testes, 14 de 16.
+- Rodou em 100% GPU. De 7,7 s, 6,3 s foram para escrever 27 tokens, cerca de 4 por segundo; ler 201 tokens levou 1,4 s.
+- Ganhar 30 fichas rendeu OVATION em 5 de 10 respostas, quase sempre com o motivo COMEBACK.
+- Mudança: o modelo passou a responder só a reação, sem o motivo.
+- **Teste 5, já sem o motivo:** 4 de 4 pares, 3,9 s (ler 0,7 s, escrever 3,2 s para 14 tokens), 0 erros. Ganhar 30 fichas não rendeu mais OVATION. Total: 18 de 20.
+- **Teste 6, temperatura 0.2:** 4 de 4 pares. Total: 22 de 24. As respostas repetidas ficaram mais próximas: o fold das damas variou entre GASP e OVATION, e o quarto blefe, entre MEH e LAUGH. **Use 0.2 na plateia e 0.7 no Dealer.**
+- Ganhar 30 fichas voltou a render OVATION, 1 vez em 3. A temperatura não resolve: o back precisa limitar as reações em mão morna (só BORED, MEH e LAUGH).
+- A mesa 3D estava fechada em todos os testes. Falta medir com ela aberta, porque no telão as duas rodam juntas.
+- São duas chamadas por mão: primeiro a plateia; a regra seguinte roda em segundo plano.
+
+## Juntar com o front da Sofia
+
+**Feito em 28/12:** `server/tocador.py` manda as gravações pelo `/ws`, e o front mostrou as duas mãos, com LOWEST WINS caindo no flop.
+
+- O tocador pula `post_blind`, porque o front ainda desconta os blinds sozinho. Quando a Sofia mudar isso, troque `FRONT_TRATA_POST_BLIND`.
+- O front ignora, sem quebrar: `menu_state`, `turn_started` e `audience_changed`.
+- Não altere nem envie nada para a branch da Sofia (`front-3d`) sem o Yohas pedir. Use uma branch própria.
+
+Falta trocar a gravação pelo motor. As diferenças entre o front e o contrato estão no `CLAUDE.md` da raiz, em "Propostas do backend para o front".
+
+## Plano
+
+| Dia | Entrega | Pronto quando |
+|---|---|---|
+| 28/12 | Contrato enviado à Sofia; baralho e avaliador de mãos | Compara duas mãos corretamente |
+| 29/12 | Motor, servidor com NPCs simples, gravação em JSONL | A pessoa joga uma mão inteira no navegador |
+| 30/12 | 8 efeitos, conferidor de regras, personalidades; reunião de corte | Cada efeito tem teste |
+| 31/12 ou 01/01, se der | Dealer com Ollama e audiência | Escolhe uma regra válida |
+| 02/01 | Ajustes, estante, teste no Mac | 1 hora sem cair |
+| 03/01 | Teste geral e gravação oficial | A demo roda inteira |
+
+## Próximo passo
+
+O contrato já usa `audience_changed` no lugar das mensagens de objetivo.
+
+Criar `poker/backend/engine/` com o baralho e o avaliador: melhores 5 de 7 cartas, com pytest.
+O avaliador recebe as regras ativas como parâmetro desde o início, porque `UPSIDE_DOWN`,
+`SMALL_IS_BIG` e `DEAD_SUIT` mudam quem vence. Não use biblioteca pronta no motor.
+PokerKit serve só para conferir os resultados nos testes, sem regras ativas.
+
+## Comandos
+
+```
+pip install fastapi "uvicorn[standard]" pydantic pytest
+
+cd poker/contract            # recria e confere as gravações
+python gerar_exemplos.py
+
+cd poker/backend/server      # front ao vivo: http://localhost:5173/?mode=live
+python -m uvicorn tocador:app --port 8000
+
+cd poker/backend/playground  # http://localhost:8001, com o Ollama aberto
+python -m uvicorn playground:app --port 8001
+```
