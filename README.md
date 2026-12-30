@@ -1,6 +1,8 @@
 # House Rules
 
-🃏 Uma mesa de poker que joga sozinha, enquanto uma IA, o **Dealer**, lê a partida e muda as regras no meio do jogo. É uma demo para telão: três NPCs e um jogador simulado, o público assiste e as fichas são fictícias.
+🃏 Uma pessoa joga poker contra três NPCs, enquanto uma IA local, o **Dealer**, lê a partida e muda as regras no meio do jogo. É uma demo para telão, com fichas fictícias.
+
+O objetivo é dar audiência ao programa. Ela começa em 50: com 100, a pessoa escapa; com 0, sai do ar. A partida tem até 10 mãos.
 
 O visual é o de uma fita VHS de madrugada: mesa e personagens em 3D num cassino visto por uma TV de tubo, com falhas de imagem a cada regra nova. Atrás do Dealer há uma roleta com as 8 regras, mas ela não sorteia nada: gira enquanto a IA pensa, e é o Dealer quem a trava na regra escolhida.
 
@@ -28,7 +30,9 @@ Abra o endereço que aparecer no terminal. Depois do `npm install`, funciona sem
 
 ## Situação
 
-O front já toca uma partida gravada, do começo ao fim e em ciclo. Essa partida é um exemplo montado por nós, sem IA jogando. Na vez do jogador, os botões acendem e uma barra de 15 s aparece, mas eles ainda não são clicáveis. O backend, com o motor do jogo e o Dealer rodando em um modelo local, ainda não existe.
+Ainda não dá para jogar. O front toca uma partida gravada, montada por nós e sem IA. Na vez do jogador, sobe um videocassete com as jogadas e 15 s no visor, mas as teclas ainda não são clicáveis.
+
+No backend, o baralho e o avaliador de mãos estão prontos e testados. Faltam as apostas, os NPCs, as regras em jogo, o servidor e a ligação com o modelo local.
 
 ## As 8 regras do Dealer
 
@@ -46,9 +50,11 @@ O front já toca uma partida gravada, do começo ao fim e em ciclo. Essa partida
 ## Tecnologias
 
 - **Front:** TypeScript, Vite, Three.js, postprocessing e GSAP
-- **Backend (planejado):** Python, FastAPI e Ollama
+- **Backend (em construção):** Python, FastAPI e Ollama
 
 ## Documentos
 
 - [FRONT.md](FRONT.md): o que está pronto no front, o que falta e o que combinar com o backend
 - [CLAUDE.md](CLAUDE.md): regras do projeto, de jogo e de visual
+- [docs/SDD-v2.md](docs/SDD-v2.md): decisões atuais
+- [poker/backend/CLAUDE.md](poker/backend/CLAUDE.md): decisões, plano e comandos do backend

@@ -29,7 +29,7 @@ Este documento registra o que muda em relação ao dossiê. O que não aparece a
 | Tela | Navegador | Decidido, a princípio |
 | Prazo | 03/01 | Decidido |
 | Desenvolvimento | Windows; Mac só na empresa | Decidido |
-| Jogador demora | Dealer reclama e o jogador dá fold | Proposta |
+| Jogador demora | 15 s; depois check, ou fold se houver aposta a pagar | Decidido em 30/12 |
 | Ninguém jogando | Menu com um replay ao fundo | Proposta |
 | Mesa 3D | Responsável a definir | Em aberto |
 
@@ -52,7 +52,7 @@ Sem trabalho em 31/12 e 01/01, o Dealer vai para 02/01, e a estante e o ajuste f
 
 **Lugar na mesa.** A mesa tem 4 lugares: 3 NPCs e a pessoa. O dossiê previa 5 lugares, então o desenho da mesa muda. Sem ninguém jogando, a proposta é mostrar o menu com um replay ao fundo.
 
-**Demora.** Ao fim do tempo, o jogador dá fold e perde só o que já tinha apostado na mão. A proposta inicial é de 20 segundos.
+**Demora (30/12).** São 15 segundos. Ao fim do tempo, o motor dá check, ou fold se houver aposta a pagar.
 
 **Frase do Dealer.** A ideia é algo como “você está acabando com o meu show”. O texto é fixo, nunca gerado pela IA, e em inglês na tela.
 
@@ -101,7 +101,7 @@ Proposta: o jogador entra no programa do Dealer, um lugar caótico fora do tempo
 
 **A TV que quebra (Yohas, 29/12).** O jogador está preso dentro de uma TV. Conforme a audiência sobe, ele quebra a tela e vai saindo; na meta, escapa. Isso mostra a audiência sem depender só de uma barra.
 
-Proposta de estágios, que ainda depende da Sofia:
+**Decidido em 30/12:** segue o front da Sofia, e a TV só aparece na cena da fuga. Os estágios abaixo ficam como ideia para depois:
 
 | Audiência | O que aparece |
 | --- | --- |
@@ -125,25 +125,35 @@ O jogador sai pela **audiência**, não pelas fichas. Cada mão pode subir ou ba
 
 A roleta tem uma função só: mostrar a regra que o Dealer escolheu para a mão.
 
-**Proposta de pontuação**, com meta de 100. Conta só o melhor lance de cada mão, e repetir o mesmo lance em mãos seguidas não vale nada.
+**Pontuação (30/12).** Começa em 50, escapa em 100 e perde em 0. A reação da IA é a pontuação:
+
+| Reação | Audiência |
+| --- | --- |
+| BORED | -5 |
+| MEH | 0 |
+| LAUGH | +5 |
+| GASP | +10 |
+| OVATION | +15 |
+
+**Plano B, por `if`,** para quando a IA não responder a tempo. Os valores são proposta, na mesma escala da IA. Conta só o melhor lance da mão, e repetir o mesmo lance em mãos seguidas não vale nada.
 
 | Melhor lance da mão | Audiência |
 | --- | --- |
 | Desistir antes do flop | -5 |
-| Ir até mostrar as cartas | +10 |
-| Ganhar a mão, ou ser pego blefando | +15 |
-| Dar all-in | +20 |
-| Ganhar no blefe e mostrar as cartas | +25 |
+| Ir até mostrar as cartas | +5 |
+| Ganhar a mão, ou ser pego blefando | +10 |
+| Dar all-in | +15 |
+| Ganhar no blefe e mostrar as cartas | +15 |
 
-O motor soma os pontos, sem IA. Os valores ficam em configuração.
+O motor soma os pontos. Os valores ficam em configuração.
+
+**Fim das 10 mãos sem chegar a 100.** A pessoa perde. A cena ainda depende da Sofia; a ideia é mostrar que ela não foi boa o suficiente.
 
 **Zerar as fichas.** A pessoa vira fita na hora.
 
 **Começo da partida.** 1 mão normal de aquecimento, e caos a partir da mão 2.
 
 **A IA é a plateia (29/12).** No fim da mão, o motor escreve a história do que aconteceu com a pessoa, só com o que foi visto na mesa ou nas cartas dela. O modelo escolhe a reação em uma lista fechada: BORED, MEH, LAUGH, GASP ou OVATION. Passou no teste: 22 de 24 pares que um `if` pontuaria igual, e 3,9 s por resposta.
-
-**Proposta: a reação é a pontuação.** BORED −10, MEH 0, LAUGH +10, GASP +20, OVATION +30. A tabela de lances acima vira o plano B, para quando a IA não responder a tempo.
 
 ## Estante de fitas
 
@@ -184,7 +194,7 @@ O dossiê só prevê mensagens do backend para o front. Com uma pessoa jogando, 
 | `player_action` | front para backend | lugar, ação, valor |
 | `show_cards` | front para backend | lugar; enviada só se a pessoa quiser mostrar as cartas no fim da mão |
 
-Duas mudanças em mensagens do dossiê: `cards_dealt` com carta escondida vai com `null` no lugar de cada carta (as da pessoa vão com valor), e `action` ganhou o tipo `post_blind` para as apostas obrigatórias.
+Duas mudanças em mensagens do dossiê: `cards_dealt` com carta escondida vai com `null` no lugar de cada carta (as da pessoa vão com valor), e `action` ganhou o tipo `post_blind` para as apostas obrigatórias. O servidor não envia `post_blind` nesta entrega: o front desconta os blinds no `hand_started` (30/12).
 
 O motor confere toda jogada recebida e recusa a que não for permitida.
 
@@ -201,7 +211,7 @@ Ficam em um arquivo de configuração, para mudar sem mexer no motor. O grupo re
 | Valor | Começa em |
 | --- | --- |
 | Mãos de aquecimento, sem regra | 1 |
-| Tempo por jogada | 20 segundos |
+| Tempo por jogada | 15 segundos |
 | Regras seguidas contra o jogador | No máximo 1 |
 | Até quando DEAD SUIT pode cair | Flop |
 | Regras ativas ao mesmo tempo | No máximo 2 |
@@ -219,7 +229,7 @@ Ficam em um arquivo de configuração, para mudar sem mexer no motor. O grupo re
 
 - Cada um começa com **2.000** fichas, como no dossiê, blinds 10/20. Total de 8.000. Valores se ajustam só na fase final.
 - NPC que zera volta na mão seguinte com 2.000: ele já é uma fita. A soma só não muda **durante** uma mão.
-- São 5 NPCs (Nina, Otto, Bruno, Vera, Iris). 3 jogam por partida, com sorteio de quem joga e em qual assento. A troca é entre partidas.
+- NPCs fixos nesta entrega (30/12): 1 Otto, 2 Nina, 3 Iris. Bruno e Vera ficam para depois.
 - NPC é um código só com números de personalidade. Não erra de propósito: cada um tem uma fraqueza que dá para explorar.
 - Objetivo único: atingir a meta de audiência (29/12). Detalhes em "Objetivo da partida: audiência".
 - Depois do fold da pessoa, os NPCs jogam sem pausa e as animações aceleram.
@@ -244,8 +254,5 @@ Aguardam a Sofia, que pode aceitar ou não.
 | Cartas dos NPCs | `cards_dealt` com `[null, null]` (3 `null` com EXTRA CARD) e `visible: false`. Os valores só vêm quando a carta é revelada: no showdown, por OPEN HAND ou se o NPC escolher mostrar | Nada: já desenha cartas viradas |
 | Cartas da pessoa | Assento 0 com os valores e `visible: false`, ou seja, viradas na mesa | Nada: já mostra no clique |
 | Mostrar as cartas | No fim da mão, quem desistiu ou ganhou sem showdown pode escolher mostrar. A pessoa envia `show_cards`; o backend revela com `visible: true` | Um botão para a pessoa escolher, com texto a definir |
-| Blinds | Pagos à vista, com uma `action` do tipo `post_blind` para cada um, para ficar didático. O pagamento é automático | Parar de descontar no `hand_started`; tratar `post_blind` sem marcar que o assento já agiu; definir o texto na tela |
-| Assentos | 0 é a pessoa. O backend sorteia 3 dos 5 NPCs e os lugares, com a semente da sessão, e envia os nomes no `table_snapshot` | Escolher desenho e cor pelo **nome**, não pelo assento (hoje fixo em `SEAT_NAMES`) |
-| Bruno e Vera | Entram no sorteio quando tiverem desenho. Até lá, só Otto, Nina e Iris | Desenhar os dois e dar ao Bruno uma cor diferente da pessoa |
 | Falas do Dealer | Pode falar em primeira pessoa, com frases fixas escritas pela equipe, em inglês. Nunca texto do modelo | Decidir onde a frase aparece |
 | Mensagens novas | `turn_started`, `player_action`, `audience_changed` e outras do SDD | Tratar as que chegam e enviar as jogadas |

@@ -18,7 +18,7 @@ Sofia faz o front. Richard ("richas") decide e revisa.
 
 - Cada um começa com **2.000** fichas, como no dossiê, blinds 10/20. Total de 8.000. Valores se ajustam só na fase final.
 - NPC que zera volta na mão seguinte com 2.000: ele já é uma fita. A soma só não muda **durante** uma mão.
-- São 5 NPCs (Nina, Otto, Bruno, Vera, Iris). 3 jogam por partida, com sorteio de quem joga e em qual assento. A troca é entre partidas.
+- NPCs fixos nesta entrega (30/12): 1 Otto, 2 Nina, 3 Iris. Sem sorteio; Bruno e Vera ficam para depois.
 - NPC é um código só com números de personalidade. Não erra de propósito: cada um tem uma fraqueza que dá para explorar.
 - **Objetivo único (29/12):** atingir a meta de audiência e sair na hora. Pontuação e dúvidas em `docs/SDD-v2.md`, "Objetivo da partida: audiência". O motor soma, sem IA. Não há mais objetivo escolhido por `if`.
 - Depois do fold da pessoa, os NPCs jogam sem pausa e as animações aceleram.
@@ -41,7 +41,7 @@ O Yohas quer que o Dealer **pareça analisar cada movimento** da pessoa. São tr
 3. **Depois, se der tempo:** chamar o modelo em segundo plano durante a mão, para a regra cair na próxima virada de rodada. Uma chamada por vez. Se não responder a tempo, segue sem regra.
 
 O modelo não tem histórico: tudo vai no resumo, com o total da partida e o último movimento.
-A partida tem no máximo 10 mãos, em configuração: 1 de aquecimento e caos da mão 2 em diante. Acaba antes se a pessoa atingir a meta de audiência ou zerar as fichas.
+A partida tem no máximo 10 mãos, em configuração: 1 de aquecimento e caos da mão 2 em diante. Acaba antes se a audiência chegar a 100 ou a 0, ou se a pessoa zerar as fichas.
 
 **Prioridade do Yohas (29/12):** o modelo precisa ser melhor que `if`/`else`. A IA como plateia passou no teste e entra no jogo (ver SDD).
 
@@ -93,36 +93,70 @@ A partida tem no máximo 10 mãos, em configuração: 1 de aquecimento e caos da
 
 **Feito em 28/12:** `server/tocador.py` manda as gravações pelo `/ws`, e o front mostrou as duas mãos, com LOWEST WINS caindo no flop.
 
-- O tocador pula `post_blind`, porque o front ainda desconta os blinds sozinho. Quando a Sofia mudar isso, troque `FRONT_TRATA_POST_BLIND`.
+- O front desconta os blinds no `hand_started`, e fica assim (30/12). O servidor não envia `post_blind`; o tocador já pula.
 - O front ignora, sem quebrar: `menu_state`, `turn_started` e `audience_changed`.
 - Não altere nem envie nada para a branch da Sofia (`front-3d`) sem o Yohas pedir. Use uma branch própria.
 
 Falta trocar a gravação pelo motor. As diferenças entre o front e o contrato estão no `CLAUDE.md` da raiz, em "Propostas do backend para o front".
 
+## Situação em 30/12
+
+A Sofia enviou duas atualizações em 29/12 na `front-3d` (`17e14fe` e `60e8616`): audiência no topo, cena da fuga, `OFF THE AIR`, partida de 10 mãos e o videocassete das jogadas na vez da pessoa. Leia o `CLAUDE.md` e o `FRONT.md` de lá antes de ligar o motor.
+
+### Decidido pelo Yohas em 30/12
+
+- **Audiência:** a IA reage, o motor soma e o back envia por `audience_changed`. O front só mostra.
+- Começa em 50, escapa em 100, perde em 0 (`OFF THE AIR`). BORED -5, MEH 0, LAUGH +5, GASP +10, OVATION +15.
+- **IA não respondeu a tempo:** o motor pontua por `if`. Tabela proposta no SDD, "Objetivo da partida: audiência".
+- **TV da pessoa:** só na cena da fuga, como a Sofia fez.
+- **Blinds:** descontados direto pelo front. **NPCs:** Otto, Nina e Iris, fixos.
+- **Tempo:** 15 s; depois check, ou fold se houver aposta a pagar.
+- **Semente:** continua no `hand_started`. É uma demo; não vale se preocupar com trapaça.
+
+### Falta validar com a Sofia
+
+- Trocar a conta de `audience.ts` pelo `audience_changed`.
+- Fim das 10 mãos sem chegar a 100: perde. A ideia é uma cena de "não foi bom o suficiente", diferente do `OFF THE AIR`.
+- Trinca contar como par em PAIRS BEAT FLUSHES. O avaliador já faz assim, igual à gravação dela.
+- Estante de fitas: o Yohas quer manter.
+- O que mostrar enquanto a plateia pensa. Ideia: o Dealer olha para a plateia.
+
+### Tempo da IA (ideias, ainda não testadas)
+
+- Chamar a plateia assim que a mão se decide, durante a revelação das cartas.
+- Chamar o Dealer antes de a roleta girar, para ela cobrir só o resto da espera.
+- Ideal do Yohas: a plateia reagir a cada jogada da pessoa. O tempo em que os NPCs pensam pode cobrir a chamada. Testar no playground antes; até lá, uma reação por mão.
+
 ## Plano
+
+O motor ainda não começou, e a entrega é em 03/01. O Yohas quer entender o código, mas pelo prazo você escreve e testa, e ele revisa parte por parte.
 
 | Dia | Entrega | Pronto quando |
 |---|---|---|
-| 28/12 | Contrato enviado à Sofia; baralho e avaliador de mãos | Compara duas mãos corretamente |
-| 29/12 | Motor, servidor com NPCs simples, gravação em JSONL | A pessoa joga uma mão inteira no navegador |
-| 30/12 | 8 efeitos, conferidor de regras, personalidades; reunião de corte | Cada efeito tem teste |
-| 31/12 ou 01/01, se der | Dealer com Ollama e audiência | Escolhe uma regra válida |
-| 02/01 | Ajustes, estante, teste no Mac | 1 hora sem cair |
+| 30/12 | Baralho, avaliador, apostas, potes paralelos e servidor com NPCs simples | A pessoa joga uma mão inteira na tela da Sofia |
+| 31/12 | Os 8 efeitos, o conferidor de regras e as personalidades | Cada efeito tem teste |
+| 01/01 | IA plateia e Dealer ligados no jogo | A audiência e a regra vêm do modelo |
+| 02/01 | Ajustes e teste no Mac | 1 hora sem cair |
 | 03/01 | Teste geral e gravação oficial | A demo roda inteira |
+
+**Cortes:** Bruno e Vera saíram (30/12). Mostrar cartas por escolha ainda sem decisão.
 
 ## Próximo passo
 
-O contrato já usa `audience_changed` no lugar das mensagens de objetivo.
+Uma parte por vez, com pytest, nesta ordem:
 
-Criar `poker/backend/engine/` com o baralho e o avaliador: melhores 5 de 7 cartas, com pytest.
-O avaliador recebe as regras ativas como parâmetro desde o início, porque `UPSIDE_DOWN`,
-`SMALL_IS_BIG` e `DEAD_SUIT` mudam quem vence. Não use biblioteca pronta no motor.
-PokerKit serve só para conferir os resultados nos testes, sem regras ativas.
+1. **Escrita em 30/12, aguarda a revisão do Yohas.** `engine/cards.py` e `engine/evaluator.py`: baralho com semente e melhores 5 de 7 cartas (ou 8, com EXTRA CARD). O avaliador recebe as regras ativas como parâmetro desde o início, porque `UPSIDE_DOWN`, `SMALL_IS_BIG` e `DEAD_SUIT` mudam quem vence. Não use biblioteca pronta; PokerKit só confere os resultados nos testes, sem regras.
+2. `engine/hand.py`: blinds, rodadas de aposta, all-in, potes paralelos e showdown. O motor **não espera a pessoa**: ele guarda o estado, diz de quem é a vez e continua quando a jogada chega.
+3. `server/`: WebSocket em `ws://localhost:8000/ws`, com as mensagens de `poker/contract/mensagens.py`. A pessoa tem 15 s; se acabar, check, ou fold se houver aposta a pagar.
 
 ## Comandos
 
 ```
-pip install fastapi "uvicorn[standard]" pydantic pytest
+pip install fastapi "uvicorn[standard]" pydantic pytest pokerkit ruff
+
+cd poker/backend             # testes do motor
+python -m pytest
+python -m ruff check engine tests
 
 cd poker/contract            # recria e confere as gravações
 python gerar_exemplos.py
