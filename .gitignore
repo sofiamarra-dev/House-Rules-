@@ -1,0 +1,5 @@
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+# gravações automáticas do servidor; a oficial fica fora de live/
+poker/replays/live/

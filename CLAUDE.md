@@ -27,13 +27,14 @@ Yohas faz o backend, Sofia faz o front, Richard decide e revisa. Responda em por
 | `poker/contract/mensagens.py` | Formato oficial das mensagens (Pydantic) |
 | `poker/contract/exemplo_*.jsonl` | Gravações de exemplo para a Sofia |
 | `poker/backend/playground/` | Testa as escolhas do modelo sem precisar do jogo |
-| `poker/backend/server/tocador.py` | Toca as gravações para o front pelo WebSocket, enquanto o motor não existe |
+| `poker/backend/server/tocador.py` | Toca as gravações para o front pelo WebSocket, sem usar o motor |
+| `poker/backend/server/app.py` | O jogo ao vivo, com o motor |
 
 No repositório:
 
 ```
 poker/contract/   schemas e gravações de exemplo
-poker/backend/    engine/ server/ playground/ tests/   (faltam rules/ npc/ dealer/)
+poker/backend/    engine/ npc/ server/ playground/ tests/   (faltam rules/ dealer/)
 poker/web/        scene/ ui/ fx/ replay/ assets/
 poker/replays/    gravações                             (ainda não existe)
 ```
@@ -52,8 +53,8 @@ Uma pessoa joga no navegador contra 3 NPCs, com fichas fictícias, num telão. O
 ## Estado em 30/12
 
 - **Front:** em `poker/web/`, toca a gravação provisória `poker/contract/example-front.jsonl`. O que está pronto, o que falta e as dúvidas do formato estão em `FRONT.md`; atualize-o quando o front mudar.
-- **Pronto no backend:** baralho e avaliador, contrato de mensagens, gravações de exemplo, playground do Dealer e tocador de gravação. O front tocou as gravações 1 e 2 ao vivo pelo tocador, em navegador de teste.
-- **Não iniciado:** apostas, efeitos, NPCs, Dealer e servidor real.
+- **Pronto no backend:** motor da mão, servidor ao vivo com NPCs provisórios, baralho e avaliador, contrato de mensagens, gravações de exemplo, playground do Dealer e tocador de gravação. O front tocou as gravações 1 e 2 ao vivo pelo tocador, em navegador de teste.
+- **Não iniciado:** efeitos em jogo, personalidades dos NPCs, audiência pela IA e Dealer.
 - O protótipo 2D antigo (HAND SWAP e afins) saiu do repositório: não o recrie nem use como referência.
 
 ## Propostas do backend para o front (28/12)

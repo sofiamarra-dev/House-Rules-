@@ -129,7 +129,7 @@ A Sofia enviou duas atualizações em 29/12 na `front-3d` (`17e14fe` e `60e8616`
 
 ## Plano
 
-O motor ainda não começou, e a entrega é em 03/01. O Yohas quer entender o código, mas pelo prazo você escreve e testa, e ele revisa parte por parte.
+A entrega é em 03/01. O Yohas quer entender o código, mas pelo prazo você escreve e testa, e ele revisa parte por parte.
 
 | Dia | Entrega | Pronto quando |
 |---|---|---|
@@ -146,10 +146,16 @@ O motor ainda não começou, e a entrega é em 03/01. O Yohas quer entender o c�
 Uma parte por vez, com pytest, nesta ordem:
 
 1. **Pronta (30/12).** `engine/cards.py` e `engine/evaluator.py`: baralho com semente e melhores 5 de 7 cartas (ou 8, com EXTRA CARD). O avaliador recebe as regras ativas como parâmetro desde o início, porque `UPSIDE_DOWN`, `SMALL_IS_BIG` e `DEAD_SUIT` mudam quem vence. Não use biblioteca pronta; PokerKit só confere os resultados nos testes, sem regras.
-2. **Escrita em 30/12, aguarda a revisão do Yohas.** `engine/hand.py`: blinds, rodadas de aposta, all-in, potes paralelos e showdown. O motor **não espera a pessoa**: ele guarda o estado, diz de quem é a vez e continua quando a jogada chega.
+2. **Pronta (30/12).** `engine/hand.py`: blinds, rodadas de aposta, all-in, potes paralelos e showdown. O motor **não espera a pessoa**: ele guarda o estado, diz de quem é a vez e continua quando a jogada chega.
    - Uso: `act()` na vez de alguém, `advance()` quando a rodada de apostas acaba. A pausa entre os dois é onde a regra do Dealer entra.
-   - Os eventos já saem no formato do contrato, com carta de NPC em `null`. A exceção é `bet_returned` (a parte da aposta que ninguém pagou): o servidor deve enviá-la como `table_snapshot`, colada ao `pot_awarded`, porque o front mostra `IS BACK` quando um stack sai de 0.
-3. `server/`: WebSocket em `ws://localhost:8000/ws`, com as mensagens de `poker/contract/mensagens.py`. A pessoa tem 15 s; se acabar, check, ou fold se houver aposta a pagar.
+   - Os eventos já saem no formato do contrato, com carta de NPC em `null`. A exceção é `bet_returned` (a parte da aposta que ninguém pagou): o servidor a soma ao prêmio, ou a envia em um `table_snapshot` se quem recebe perdeu a mão.
+3. **Escrita em 30/12, aguarda a revisão do Yohas.** `server/`: WebSocket em `ws://localhost:8000/ws`, com as mensagens de `poker/contract/mensagens.py`. A pessoa tem 15 s; se acabar, check, ou fold se houver aposta a pagar.
+   - `server/table.py` conduz a partida e não conhece WebSocket; `server/app.py` só liga as telas; tempos e valores em `server/config.py`.
+   - `npc/equity.py` estima a chance de ganhar por sorteio. `npc/simple.py` é provisório e igual para os três.
+   - Cada partida começa em mão 1, 11, 21..., porque o front calcula `HAND 7/10` pelo número.
+   - Jogada recusada: o back envia `turn_started` de novo, com o tempo que falta.
+   - Ainda não são enviados: `match_ended`, `audience_changed`, `menu_state`, `dealer_status`, `metrics` e as regras. `start_game` e `show_cards` são ignorados: a partida começa quando uma tela conecta.
+4. Os 8 efeitos em jogo e o conferidor de regras; depois, as personalidades dos NPCs.
 
 ## Comandos
 
@@ -158,12 +164,16 @@ pip install fastapi "uvicorn[standard]" pydantic pytest pokerkit ruff
 
 cd poker/backend             # testes do motor
 python -m pytest
-python -m ruff check engine tests
+python -m ruff check engine npc tests
+
+cd poker/backend             # jogo de verdade: http://localhost:5173/?mode=live
+python -m uvicorn server.app:app --port 8000
+# para o computador jogar pela pessoa, antes disso: $env:HOUSE_AUTOPLAY="1" (PowerShell)
 
 cd poker/contract            # recria e confere as gravações
 python gerar_exemplos.py
 
-cd poker/backend/server      # front ao vivo: http://localhost:5173/?mode=live
+cd poker/backend/server      # só toca as gravações, sem jogo
 python -m uvicorn tocador:app --port 8000
 
 cd poker/backend/playground  # http://localhost:8001, com o Ollama aberto
