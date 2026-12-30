@@ -145,8 +145,10 @@ O motor ainda não começou, e a entrega é em 03/01. O Yohas quer entender o c�
 
 Uma parte por vez, com pytest, nesta ordem:
 
-1. **Escrita em 30/12, aguarda a revisão do Yohas.** `engine/cards.py` e `engine/evaluator.py`: baralho com semente e melhores 5 de 7 cartas (ou 8, com EXTRA CARD). O avaliador recebe as regras ativas como parâmetro desde o início, porque `UPSIDE_DOWN`, `SMALL_IS_BIG` e `DEAD_SUIT` mudam quem vence. Não use biblioteca pronta; PokerKit só confere os resultados nos testes, sem regras.
-2. `engine/hand.py`: blinds, rodadas de aposta, all-in, potes paralelos e showdown. O motor **não espera a pessoa**: ele guarda o estado, diz de quem é a vez e continua quando a jogada chega.
+1. **Pronta (30/12).** `engine/cards.py` e `engine/evaluator.py`: baralho com semente e melhores 5 de 7 cartas (ou 8, com EXTRA CARD). O avaliador recebe as regras ativas como parâmetro desde o início, porque `UPSIDE_DOWN`, `SMALL_IS_BIG` e `DEAD_SUIT` mudam quem vence. Não use biblioteca pronta; PokerKit só confere os resultados nos testes, sem regras.
+2. **Escrita em 30/12, aguarda a revisão do Yohas.** `engine/hand.py`: blinds, rodadas de aposta, all-in, potes paralelos e showdown. O motor **não espera a pessoa**: ele guarda o estado, diz de quem é a vez e continua quando a jogada chega.
+   - Uso: `act()` na vez de alguém, `advance()` quando a rodada de apostas acaba. A pausa entre os dois é onde a regra do Dealer entra.
+   - Os eventos já saem no formato do contrato, com carta de NPC em `null`. A exceção é `bet_returned` (a parte da aposta que ninguém pagou): o servidor deve enviá-la como `table_snapshot`, colada ao `pot_awarded`, porque o front mostra `IS BACK` quando um stack sai de 0.
 3. `server/`: WebSocket em `ws://localhost:8000/ws`, com as mensagens de `poker/contract/mensagens.py`. A pessoa tem 15 s; se acabar, check, ou fold se houver aposta a pagar.
 
 ## Comandos

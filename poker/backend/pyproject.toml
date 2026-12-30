@@ -1,6 +1,6 @@
 # Configuracao das ferramentas. Rode os comandos dentro de poker/backend.
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = [".", "../contract"]
 testpaths = ["tests"]
 
 [tool.ruff]
