@@ -25,6 +25,7 @@ Yohas faz o backend, Sofia faz o front, Richard decide e revisa. Responda em por
 | `docs/SDD-v2.md` | Decisões atuais. **Vale sobre o dossiê** |
 | `docs/DOSSIE-original.md` | Spec original de 22/12: regras, sinais, NPCs, visual |
 | `poker/contract/mensagens.py` | Formato oficial das mensagens (Pydantic) |
+| `poker/contract/*.schema.json` | O mesmo formato em JSON Schema, para o front gerar os tipos. Gerado por `gerar_schema.py`; não edite à mão |
 | `poker/contract/exemplo_*.jsonl` | Gravações de exemplo para a Sofia |
 | `poker/backend/playground/` | Testa as escolhas do modelo sem precisar do jogo |
 | `poker/backend/server/tocador.py` | Toca as gravações para o front pelo WebSocket, sem usar o motor |

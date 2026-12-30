@@ -1,0 +1,1445 @@
+{
+  "title": "ServerMessage",
+  "$defs": {
+    "Action": {
+      "additionalProperties": false,
+      "properties": {
+        "seat": {
+          "maximum": 3,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "post_blind",
+            "fold",
+            "check",
+            "call",
+            "bet",
+            "raise",
+            "all_in"
+          ],
+          "type": "string"
+        },
+        "amount": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "stack": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pot": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seat",
+        "kind",
+        "amount",
+        "stack",
+        "pot"
+      ],
+      "title": "Action",
+      "type": "object"
+    },
+    "ActionMsg": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "action",
+          "default": "action",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/Action"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "t",
+        "type",
+        "payload"
+      ],
+      "title": "ActionMsg",
+      "type": "object"
+    },
+    "ActiveRule": {
+      "additionalProperties": false,
+      "description": "Regra que ja estava valendo quando a tela conectou.",
+      "properties": {
+        "rule_id": {
+          "type": "string"
+        },
+        "effect": {
+          "enum": [
+            "OPEN_HAND",
+            "THIRD_CARD",
+            "DEAD_SUIT",
+            "UPSIDE_DOWN",
+            "SMALL_IS_BIG",
+            "BET_LID",
+            "TABLE_TAX",
+            "BOUNTY"
+          ],
+          "type": "string"
+        },
+        "trigger": {
+          "enum": [
+            "NEXT_HAND",
+            "ON_FLOP",
+            "ON_TURN",
+            "ON_SHOWDOWN"
+          ],
+          "type": "string"
+        },
+        "target_seat": {
+          "anyOf": [
+            {
+              "maximum": 3,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "duration": {
+          "maximum": 3,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "intent": {
+          "enum": [
+            "PUNISH_LEADER",
+            "RESCUE_SHORT",
+            "EXPOSE",
+            "RAISE_STAKES",
+            "COOL_DOWN",
+            "PASS"
+          ],
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/Evidence"
+        },
+        "suit": {
+          "anyOf": [
+            {
+              "enum": [
+                "s",
+                "h",
+                "d",
+                "c"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "hands_left": {
+          "maximum": 3,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rule_id",
+        "effect",
+        "trigger",
+        "target_seat",
+        "duration",
+        "intent",
+        "evidence",
+        "suit",
+        "hands_left"
+      ],
+      "title": "ActiveRule",
+      "type": "object"
+    },
+    "AudienceChanged": {
+      "additionalProperties": false,
+      "description": "A plateia reagiu a mao. Quando `value` chega em `goal`, a pessoa escapa.",
+      "properties": {
+        "value": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "goal": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "change": {
+          "type": "integer"
+        },
+        "reaction": {
+          "anyOf": [
+            {
+              "enum": [
+                "BORED",
+                "MEH",
+                "LAUGH",
+                "GASP",
+                "OVATION"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "value",
+        "goal",
+        "change",
+        "reaction"
+      ],
+      "title": "AudienceChanged",
+      "type": "object"
+    },
+    "AudienceChangedMsg": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "audience_changed",
+          "default": "audience_changed",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/AudienceChanged"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "t",
+        "type",
+        "payload"
+      ],
+      "title": "AudienceChangedMsg",
+      "type": "object"
+    },
+    "CardsDealt": {
+      "additionalProperties": false,
+      "description": "Cartas de um jogador. As da mesa vem na mensagem `street`.\n\nViradas para baixo (visible = false):\n  - da pessoa (lugar 0): vao com valor, porque ela pode olhar\n  - dos NPCs: vao como null, para ninguem espiar pelo navegador",
+      "properties": {
+        "seat": {
+          "maximum": 3,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cards": {
+          "items": {
+            "anyOf": [
+              {
+                "pattern": "^[2-9TJQKA][shdc]$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "maxItems": 3,
+          "minItems": 2,
+          "type": "array"
+        },
+        "visible": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "seat",
+        "cards",
+        "visible"
+      ],
+      "title": "CardsDealt",
+      "type": "object"
+    },
+    "CardsDealtMsg": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "cards_dealt",
+          "default": "cards_dealt",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/CardsDealt"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "t",
+        "type",
+        "payload"
+      ],
+      "title": "CardsDealtMsg",
+      "type": "object"
+    },
+    "DealerStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "watching",
+            "thinking",
+            "ok",
+            "timeout",
+            "invalid"
+          ],
+          "type": "string"
+        },
+        "intent": {
+          "anyOf": [
+            {
+              "enum": [
+                "PUNISH_LEADER",
+                "RESCUE_SHORT",
+                "EXPOSE",
+                "RAISE_STAKES",
+                "COOL_DOWN",
+                "PASS"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "focus_seat": {
+          "anyOf": [
+            {
+              "maximum": 3,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "status",
+        "intent",
+        "focus_seat"
+      ],
+      "title": "DealerStatus",
+      "type": "object"
+    },
+    "DealerStatusMsg": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "dealer_status",
+          "default": "dealer_status",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/DealerStatus"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "t",
+        "type",
+        "payload"
+      ],
+      "title": "DealerStatusMsg",
+      "type": "object"
+    },
+    "Escape": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "pattern": "^[A-Z]{1,5}$",
+          "type": "string"
+        },
+        "hands": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "hands"
+      ],
+      "title": "Escape",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "enum": [
+            "LEADER_DOMINANCE",
+            "BLUFF_STREAK",
+            "FOLD_STREAK",
+            "BIG_POT",
+            "SHORT_STACK",
+            "NO_SHOWDOWN"
+          ],
+          "type": "string"
+        },
+        "value": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "signal",
+        "value"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "HandStarted": {
+      "additionalProperties": false,
+      "properties": {
+        "hand": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "button": {
+          "maximum": 3,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "blinds": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "minimum": 0,
+              "type": "integer"
+            }
+          ],
+          "type": "array"
+        },
+        "seed": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "hand",
+        "button",
+        "blinds",
+        "seed"
+      ],
+      "title": "HandStarted",
+      "type": "object"
+    },
+    "HandStartedMsg": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "hand_started",
+          "default": "hand_started",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/HandStarted"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "t",
+        "type",
+        "payload"
+      ],
+      "title": "HandStartedMsg",
+      "type": "object"
+    },
+    "MatchEnded": {
+      "additionalProperties": false,
+      "properties": {
+        "result": {
+          "enum": [
+            "ESCAPED",
+            "TAPED"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[A-Z]{1,5}$",
+          "type": "string"
+        },
+        "hands": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "style": {
+          "enum": [
+            "AGGRESSIVE",
+            "CALLER",
+            "BLUFFER",
+            "ROCK",
+            "ADAPTIVE"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "result",
+        "name",
+        "hands",
+        "style"
+      ],
+      "title": "MatchEnded",
+      "type": "object"
+    },
+    "MatchEndedMsg": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "match_ended",
+          "default": "match_ended",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/MatchEnded"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "t",
+        "type",
+        "payload"
+      ],
+      "title": "MatchEndedMsg",
+      "type": "object"
+    },
+    "MenuState": {
+      "additionalProperties": false,
+      "properties": {
+        "tapes": {
+          "items": {
+            "$ref": "#/$defs/Tape"
+          },
+          "type": "array"
+        },
+        "leaderboard": {
+          "items": {
+            "$ref": "#/$defs/Escape"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "tapes",
+        "leaderboard"
+      ],
+      "title": "MenuState",
+      "type": "object"
+    },
+    "MenuStateMsg": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "menu_state",
+          "default": "menu_state",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/MenuState"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "t",
+        "type",
+        "payload"
+      ],
+      "title": "MenuStateMsg",
+      "type": "object"
+    },
+    "Metrics": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "calls": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "latency_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cost": {
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "model",
+        "calls",
+        "latency_ms",
+        "cost"
+      ],
+      "title": "Metrics",
+      "type": "object"
+    },
+    "MetricsMsg": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "metrics",
+          "default": "metrics",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/Metrics"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "t",
+        "type",
+        "payload"
+      ],
+      "title": "MetricsMsg",
+      "type": "object"
+    },
+    "PotAwarded": {
+      "additionalProperties": false,
+      "properties": {
+        "winners": {
+          "items": {
+            "$ref": "#/$defs/Winner"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "hand_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "winners",
+        "hand_name"
+      ],
+      "title": "PotAwarded",
+      "type": "object"
+    },
+    "PotAwardedMsg": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "pot_awarded",
+          "default": "pot_awarded",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/PotAwarded"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "t",
+        "type",
+        "payload"
+      ],
+      "title": "PotAwardedMsg",
+      "type": "object"
+    },
+    "RaiseOption": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "enum": [
+            "HALF POT",
+            "POT",
+            "ALL IN"
+          ],
+          "type": "string"
+        },
+        "amount": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "label",
+        "amount"
+      ],
+      "title": "RaiseOption",
+      "type": "object"
+    },
+    "RuleActiveMsg": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "rule_active",
+          "default": "rule_active",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/RuleStatus"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "t",
+        "type",
+        "payload"
+      ],
+      "title": "RuleActiveMsg",
+      "type": "object"
+    },
+    "RuleAnnounced": {
+      "additionalProperties": false,
+      "properties": {
+        "rule_id": {
+          "type": "string"
+        },
+        "effect": {
+          "enum": [
+            "OPEN_HAND",
+            "THIRD_CARD",
+            "DEAD_SUIT",
+            "UPSIDE_DOWN",
+            "SMALL_IS_BIG",
+            "BET_LID",
+            "TABLE_TAX",
+            "BOUNTY"
+          ],
+          "type": "string"
+        },
+        "trigger": {
+          "enum": [
+            "NEXT_HAND",
+            "ON_FLOP",
+            "ON_TURN",
+            "ON_SHOWDOWN"
+          ],
+          "type": "string"
+        },
+        "target_seat": {
+          "anyOf": [
+            {
+              "maximum": 3,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "duration": {
+          "maximum": 3,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "intent": {
+          "enum": [
+            "PUNISH_LEADER",
+            "RESCUE_SHORT",
+            "EXPOSE",
+            "RAISE_STAKES",
+            "COOL_DOWN",
+            "PASS"
+          ],
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/Evidence"
+        },
+        "suit": {
+          "anyOf": [
+            {
+              "enum": [
+                "s",
+                "h",
+                "d",
+                "c"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "rule_id",
+        "effect",
+        "trigger",
+        "target_seat",
+        "duration",
+        "intent",
+        "evidence",
+        "suit"
+      ],
+      "title": "RuleAnnounced",
+      "type": "object"
+    },
+    "RuleAnnouncedMsg": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "rule_announced",
+          "default": "rule_announced",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/RuleAnnounced"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "t",
+        "type",
+        "payload"
+      ],
+      "title": "RuleAnnouncedMsg",
+      "type": "object"
+    },
+    "RuleExpiredMsg": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "rule_expired",
+          "default": "rule_expired",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/RuleStatus"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "t",
+        "type",
+        "payload"
+      ],
+      "title": "RuleExpiredMsg",
+      "type": "object"
+    },
+    "RuleStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "rule_id": {
+          "type": "string"
+        },
+        "hands_left": {
+          "maximum": 3,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rule_id",
+        "hands_left"
+      ],
+      "title": "RuleStatus",
+      "type": "object"
+    },
+    "SeatInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "seat": {
+          "maximum": 3,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "stack": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "is_human": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "seat",
+        "name",
+        "stack",
+        "is_human"
+      ],
+      "title": "SeatInfo",
+      "type": "object"
+    },
+    "Street": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "enum": [
+            "flop",
+            "turn",
+            "river"
+          ],
+          "type": "string"
+        },
+        "board": {
+          "items": {
+            "pattern": "^[2-9TJQKA][shdc]$",
+            "type": "string"
+          },
+          "maxItems": 5,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "board"
+      ],
+      "title": "Street",
+      "type": "object"
+    },
+    "StreetMsg": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "street",
+          "default": "street",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/Street"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "t",
+        "type",
+        "payload"
+      ],
+      "title": "StreetMsg",
+      "type": "object"
+    },
+    "TableSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "seats": {
+          "items": {
+            "$ref": "#/$defs/SeatInfo"
+          },
+          "type": "array"
+        },
+        "button": {
+          "maximum": 3,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "active_rules": {
+          "items": {
+            "$ref": "#/$defs/ActiveRule"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "seats",
+        "button",
+        "active_rules"
+      ],
+      "title": "TableSnapshot",
+      "type": "object"
+    },
+    "TableSnapshotMsg": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "table_snapshot",
+          "default": "table_snapshot",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/TableSnapshot"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "t",
+        "type",
+        "payload"
+      ],
+      "title": "TableSnapshotMsg",
+      "type": "object"
+    },
+    "Tape": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "style": {
+          "enum": [
+            "AGGRESSIVE",
+            "CALLER",
+            "BLUFFER",
+            "ROCK",
+            "ADAPTIVE"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "style"
+      ],
+      "title": "Tape",
+      "type": "object"
+    },
+    "TurnStarted": {
+      "additionalProperties": false,
+      "description": "Vez da pessoa: o front mostra os botoes.",
+      "properties": {
+        "seat": {
+          "maximum": 3,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "actions": {
+          "items": {
+            "enum": [
+              "fold",
+              "check",
+              "call",
+              "raise"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "to_call": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "raise_options": {
+          "items": {
+            "$ref": "#/$defs/RaiseOption"
+          },
+          "type": "array"
+        },
+        "time_limit_ms": {
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "hand_name": {
+          "type": "string"
+        },
+        "hand_strength": {
+          "enum": [
+            "WEAK",
+            "OK",
+            "STRONG"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "seat",
+        "actions",
+        "to_call",
+        "raise_options",
+        "time_limit_ms",
+        "hand_name",
+        "hand_strength"
+      ],
+      "title": "TurnStarted",
+      "type": "object"
+    },
+    "TurnStartedMsg": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "turn_started",
+          "default": "turn_started",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/TurnStarted"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "t",
+        "type",
+        "payload"
+      ],
+      "title": "TurnStartedMsg",
+      "type": "object"
+    },
+    "TurnTimeout": {
+      "additionalProperties": false,
+      "properties": {
+        "seat": {
+          "maximum": 3,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seat"
+      ],
+      "title": "TurnTimeout",
+      "type": "object"
+    },
+    "TurnTimeoutMsg": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "t": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "turn_timeout",
+          "default": "turn_timeout",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/TurnTimeout"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "t",
+        "type",
+        "payload"
+      ],
+      "title": "TurnTimeoutMsg",
+      "type": "object"
+    },
+    "Winner": {
+      "additionalProperties": false,
+      "properties": {
+        "seat": {
+          "maximum": 3,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "amount": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seat",
+        "amount"
+      ],
+      "title": "Winner",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "action": "#/$defs/ActionMsg",
+      "audience_changed": "#/$defs/AudienceChangedMsg",
+      "cards_dealt": "#/$defs/CardsDealtMsg",
+      "dealer_status": "#/$defs/DealerStatusMsg",
+      "hand_started": "#/$defs/HandStartedMsg",
+      "match_ended": "#/$defs/MatchEndedMsg",
+      "menu_state": "#/$defs/MenuStateMsg",
+      "metrics": "#/$defs/MetricsMsg",
+      "pot_awarded": "#/$defs/PotAwardedMsg",
+      "rule_active": "#/$defs/RuleActiveMsg",
+      "rule_announced": "#/$defs/RuleAnnouncedMsg",
+      "rule_expired": "#/$defs/RuleExpiredMsg",
+      "street": "#/$defs/StreetMsg",
+      "table_snapshot": "#/$defs/TableSnapshotMsg",
+      "turn_started": "#/$defs/TurnStartedMsg",
+      "turn_timeout": "#/$defs/TurnTimeoutMsg"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/MenuStateMsg"
+    },
+    {
+      "$ref": "#/$defs/TableSnapshotMsg"
+    },
+    {
+      "$ref": "#/$defs/HandStartedMsg"
+    },
+    {
+      "$ref": "#/$defs/CardsDealtMsg"
+    },
+    {
+      "$ref": "#/$defs/ActionMsg"
+    },
+    {
+      "$ref": "#/$defs/StreetMsg"
+    },
+    {
+      "$ref": "#/$defs/TurnStartedMsg"
+    },
+    {
+      "$ref": "#/$defs/TurnTimeoutMsg"
+    },
+    {
+      "$ref": "#/$defs/RuleAnnouncedMsg"
+    },
+    {
+      "$ref": "#/$defs/RuleActiveMsg"
+    },
+    {
+      "$ref": "#/$defs/RuleExpiredMsg"
+    },
+    {
+      "$ref": "#/$defs/AudienceChangedMsg"
+    },
+    {
+      "$ref": "#/$defs/PotAwardedMsg"
+    },
+    {
+      "$ref": "#/$defs/MatchEndedMsg"
+    },
+    {
+      "$ref": "#/$defs/DealerStatusMsg"
+    },
+    {
+      "$ref": "#/$defs/MetricsMsg"
+    }
+  ]
+}

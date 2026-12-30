@@ -1,0 +1,156 @@
+{
+  "title": "ClientMessage",
+  "$defs": {
+    "PlayerAction": {
+      "additionalProperties": false,
+      "properties": {
+        "seat": {
+          "maximum": 3,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "fold",
+            "check",
+            "call",
+            "raise"
+          ],
+          "type": "string"
+        },
+        "amount": {
+          "default": 0,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seat",
+        "kind"
+      ],
+      "title": "PlayerAction",
+      "type": "object"
+    },
+    "PlayerActionMsg": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "type": {
+          "const": "player_action",
+          "default": "player_action",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/PlayerAction"
+        }
+      },
+      "required": [
+        "type",
+        "payload"
+      ],
+      "title": "PlayerActionMsg",
+      "type": "object"
+    },
+    "ShowCards": {
+      "additionalProperties": false,
+      "description": "A pessoa escolheu mostrar as cartas depois que a mao acabou.",
+      "properties": {
+        "seat": {
+          "maximum": 3,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seat"
+      ],
+      "title": "ShowCards",
+      "type": "object"
+    },
+    "ShowCardsMsg": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "type": {
+          "const": "show_cards",
+          "default": "show_cards",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ShowCards"
+        }
+      },
+      "required": [
+        "type",
+        "payload"
+      ],
+      "title": "ShowCardsMsg",
+      "type": "object"
+    },
+    "StartGame": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "pattern": "^[A-Z]{1,5}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "StartGame",
+      "type": "object"
+    },
+    "StartGameMsg": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "type": {
+          "const": "start_game",
+          "default": "start_game",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/StartGame"
+        }
+      },
+      "required": [
+        "type",
+        "payload"
+      ],
+      "title": "StartGameMsg",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "player_action": "#/$defs/PlayerActionMsg",
+      "show_cards": "#/$defs/ShowCardsMsg",
+      "start_game": "#/$defs/StartGameMsg"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/StartGameMsg"
+    },
+    {
+      "$ref": "#/$defs/PlayerActionMsg"
+    },
+    {
+      "$ref": "#/$defs/ShowCardsMsg"
+    }
+  ]
+}

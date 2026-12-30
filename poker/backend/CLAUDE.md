@@ -32,6 +32,8 @@ Sofia faz o front. Richard ("richas") decide e revisa.
 
 O contrato fica em `poker/contract/mensagens.py`. Cartas viradas de NPC vão como `null`, as da pessoa vão com valor, e o contrato recusa o contrário.
 
+O JSON Schema sai em `poker/contract/servidor.schema.json` e `front.schema.json`, para a Sofia gerar os tipos do TypeScript. `tests/test_contract.py` tem um exemplo válido e um inválido de cada mensagem e falha se o schema ficar velho. O schema não leva as regras que comparam campos (carta escondida de NPC, audiência acima da meta): só o Pydantic confere.
+
 ## Quando o Dealer age (28/12)
 
 O Yohas quer que o Dealer **pareça analisar cada movimento** da pessoa. São três camadas:
@@ -195,6 +197,29 @@ Ainda não atendidos pelo servidor: `show_cards` (espera decisão) e `menu_state
 
 **Para debater (30/12, sem correção por enquanto, a pedido do Yohas):** o Dealer pode citar o motivo de um jogador e acertar outro. Na partida gravada, `YOU` desistiu 3 vezes seguidas e o BET LIMIT caiu na Nina, com "3 FOLDS IN A ROW" no cartão: parecia que ela tinha desistido. Sugestão: se o motivo tem dono, a regra só pode cair nele ou na mesa toda. Alternativa: o cartão dizer de quem é o motivo, o que mexe no contrato e no front.
 
+## Cartões do Trello (30/12)
+
+O quadro é do grupo, e só o Yohas mexe nele. Ao fechar um cartão, atualize esta tabela e diga a ele para onde mover.
+
+**Cartões do Yohas em aberto:**
+
+| Cartão | Coluna | O que falta para fechar |
+|---|---|---|
+| Y2 · Comparar os dois modelos de IA | In progress | Comparar o `qwen3.5:4b` com os maiores. Depende do Mac |
+| Y8 · Salvar partidas e medir a IA | In progress | Uma sessão de 30 minutos reproduzida no front com o servidor desligado |
+| Y7 · Ligar a IA que escolhe as regras | Review | Revisão do Yohas |
+| Y7 · Servidor do jogo ao vivo | Review | Pausa pelo espaço e um comando único no README, que o cartão pede e ainda não existem |
+| Y12 · IA como plateia | Review | Revisão do Yohas |
+| Y9 · Provar que a IA faz diferença | To-do | É o teste "tire a IA" |
+| Y9 · Uma hora rodando sem cair | To-do | Depende do Mac |
+| Y11 · Dealer cita um jogador e pune outro | To-do | Decidir a correção (ver "Para debater") |
+
+**Fechados:** Y1 (mensagens: teste válido e inválido por tipo e JSON Schema, 30/12), Y3 (motor), Y4 (avaliador), Y5 (regras), Y6 (NPCs) e Y10 (base e carta 3D, feitas pela Sofia no front).
+
+**De todos, em aberto:** formato das mensagens (fecha com o ok da Sofia), decidir o que entra na entrega, final das 10 mãos e estante de fitas, teste final em 03/01.
+
+As descrições antigas dos cartões ainda falam em 5 jogadores, ninguém jogando, 30 mãos e 5 folds seguidos. Valem as decisões deste arquivo e do SDD.
+
 ## Comandos
 
 ```
@@ -211,6 +236,9 @@ python -m uvicorn server.app:app --port 8000
 
 cd poker/contract            # recria e confere as gravações
 python gerar_exemplos.py
+
+cd poker/contract            # exporta o JSON Schema; rode sempre que mudar o mensagens.py
+python gerar_schema.py
 
 cd poker/backend/server      # só toca as gravações, sem jogo
 python -m uvicorn tocador:app --port 8000
