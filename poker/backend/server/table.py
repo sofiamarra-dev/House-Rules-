@@ -10,7 +10,9 @@ import json
 import logging
 import random
 import time
+from collections.abc import Sequence
 from datetime import datetime
+from typing import Protocol
 
 from pydantic import ValidationError
 
@@ -18,20 +20,36 @@ from engine.evaluator import evaluate
 from engine.hand import HUMAN, Event, Hand, IllegalAction, Options
 from npc import simple
 from npc.equity import equity
+from rules.book import MAX_RULES, Evidence, InvalidRule, Proposal, RuleBook
+from rules.history import History
 from server.config import Config
 from server.contract import client_message, server_message
 
 log = logging.getLogger("uvicorn.error")  # sai no terminal junto com o servidor
 
 
+class Dealer(Protocol):
+    """Quem escolhe as regras. None = nenhuma regra nova (PASS)."""
+
+    async def choose(
+        self,
+        catalog: Sequence[tuple[str, str, str]],
+        signals: Sequence[Evidence],
+        stacks: Sequence[int],
+    ) -> Proposal | None: ...
+
+
 class Table:
-    def __init__(self, config: Config, seed: int | None = None):
+    def __init__(self, config: Config, seed: int | None = None, dealer: Dealer | None = None):
         self.config = config
         self.seed = random.randrange(2**31) if seed is None else seed
         self.stacks = [config.stack] * len(config.names)
         self.hand: Hand | None = None
         self.hand_number = 0  # nao zera entre partidas
         self.button = 0
+        self.dealer = dealer
+        self.rules = RuleBook(self.seed + 2, config.blinds[1])
+        self.history = History(config.blinds[1])
 
         # Um sorteio para as cartas e outro para os NPCs: assim, a mesma semente da as
         # mesmas cartas mesmo que alguem jogue diferente
@@ -124,7 +142,7 @@ class Table:
                 for i, name in enumerate(self.config.names)
             ],
             "button": self.button,
-            "active_rules": [],
+            "active_rules": self.rules.active(),
         })
 
     # ---------- Partida ----------
@@ -139,10 +157,17 @@ class Table:
         # O front calcula HAND 7/10 pelo numero, entao toda partida comeca em 1, 11, 21...
         self.hand_number = -(-self.hand_number // size) * size
         self.stacks = [self.config.stack] * len(self.stacks)
-        for _ in range(size):
+        self.rules = RuleBook(self._deal_rng.randrange(2**31), self.config.blinds[1])
+        self.history = History(self.config.blinds[1])
+        for played in range(1, size + 1):
             await self.play_hand()
-            if not self.stacks[HUMAN]:
-                break  # a pessoa quebrou: vira fita
+            if played == size or not self.stacks[HUMAN]:
+                break  # acabaram as maos, ou a pessoa quebrou e vira fita
+            if played >= self.config.warmup_hands:
+                await self._ask_dealer()
+        for rule in self.rules.live:  # a tela nao pode levar regra para a proxima partida
+            self._send("rule_expired", {**rule.status(), "hands_left": 0})
+        self.rules.live.clear()
 
     async def play_hand(self) -> None:
         # NPC que zerou volta. A pessoa nunca chega aqui zerada.
@@ -152,6 +177,10 @@ class Table:
 
         self._hand_log.clear()
         self._send_snapshot()
+        # Quem conectar no meio desta mao tambem precisa saber das regras que ainda esperam
+        self._hand_log += [
+            self._message("rule_announced", rule.announcement()) for rule in self.rules.waiting()
+        ]
         await asyncio.sleep(self.config.after_snapshot)
 
         self.hand = hand = Hand(
@@ -160,18 +189,58 @@ class Table:
         )
         self.stacks = hand.stacks  # ja sem os blinds, como a tela
         await self._show(hand.events)
+        await self._show(self.rules.fire("NEXT_HAND", hand))
         while not hand.over:
             if hand.to_act is None:
+                if hand.street == "river":
+                    await self._show(self.rules.fire("ON_SHOWDOWN", hand))
                 await self._show(hand.advance())
+                if not hand.over and hand.street in ("flop", "turn"):
+                    await self._show(self.rules.fire(f"ON_{hand.street.upper()}", hand))
             elif hand.to_act == HUMAN:
                 await self._show(await self._human_turn(hand))
             else:
                 await self._show(await self._npc_turn(hand))
         assert self.stacks == hand.stacks, "a tela e o motor discordam das fichas"
+        self.history.record(hand)
+        await self._show(self.rules.end_hand())
+
+    async def _ask_dealer(self) -> None:
+        """Pede uma regra nova e anuncia. Proposta recusada nao muda nada na mesa."""
+        if self.dealer is None or len(self.rules.live) >= MAX_RULES:
+            return
+        stacks = [stack or self.config.stack for stack in self.stacks]  # NPC zerado ja volta
+        targets = self.history.targets(stacks)
+        self._send("dealer_status", {"status": "thinking"})
+        proposal = await self.dealer.choose(
+            self.rules.catalog(targets), self.history.signals(stacks), stacks
+        )
+        if proposal is None:
+            self._send("dealer_status", {"status": "ok", "intent": "PASS"})
+            await asyncio.sleep(self.config.after_pass)
+            return
+        try:
+            rule = self.rules.propose(proposal, targets)
+        except InvalidRule as error:
+            log.warning("regra recusada: %s", error)
+            self._send("dealer_status", {"status": "invalid"})
+            await asyncio.sleep(self.config.after_pass)
+            return
+        self._send("dealer_status", {
+            "status": "ok", "intent": proposal.intent, "focus_seat": rule.seat,
+        })
+        self._send("rule_announced", rule.announcement())
+        await asyncio.sleep(self.config.after_rule_announced)
 
     async def _show(self, events: list[Event]) -> None:
         """Manda o que o motor devolveu, com uma pausa para cada animacao."""
         config = self.config
+        pauses = {
+            "hand_started": config.after_hand_started,
+            "street": config.after_street,
+            "rule_active": config.after_rule_active,
+            "rule_expired": config.after_rule_expired,
+        }
         dealt = 0
         for i, (type_, payload) in enumerate(events):
             if type_ == "bet_returned":
@@ -183,13 +252,22 @@ class Table:
                 self._show_award(payload)
                 await asyncio.sleep(config.after_award)
                 continue
+            if type_ == "tax_paid":  # sem mensagem propria: a tela ve o stack cair e mostra TAX 40
+                self.stacks[payload["seat"]] = payload["stack"]
+                self._send_snapshot()
+                await asyncio.sleep(config.after_tax)
+                continue
+            if type_ == "bounty_paid":
+                self.stacks = payload["stacks"]
+                self._send_snapshot()
+                await asyncio.sleep(config.after_bounty)
+                continue
 
             self._send(type_, payload)
             if type_ == "hand_started":
                 self._returned = None
-                await asyncio.sleep(config.after_hand_started)
-            elif type_ == "street":
-                await asyncio.sleep(config.after_street)
+            if type_ in pauses:
+                await asyncio.sleep(pauses[type_])
             elif type_ == "cards_dealt":
                 dealt += 1
                 await asyncio.sleep(config.after_reveal if payload["visible"] else config.after_card)
@@ -222,11 +300,11 @@ class Table:
     # ---------- Vez de cada um ----------
 
     def _choose(self, hand: Hand) -> tuple[str, int]:
-        """Jogada do computador. Ele so recebe as proprias cartas."""
+        """Jogada do computador. Ele so recebe as cartas dele e as que uma regra abriu."""
         player = hand.players[hand.to_act]
         return simple.choose(
             hand.options(), player.cards, hand.board, hand.pot,
-            self._rivals(hand), self._npc_rng, hand.rules, self.config.samples,
+            hand.rivals_seen_by(player.seat), self._npc_rng, hand.rules, self.config.samples,
         )
 
     async def _npc_turn(self, hand: Hand) -> list[Event]:
@@ -270,11 +348,11 @@ class Table:
     def _turn_info(self, hand: Hand) -> dict:
         options, player = hand.options(), hand.players[HUMAN]
         raises = raise_options(options, hand.pot)
-        rivals = self._rivals(hand)
+        rivals = hand.rivals_seen_by(HUMAN)
         chance = equity(
             player.cards, hand.board, rivals, self._npc_rng, hand.rules, self.config.samples
         )
-        relative = chance * (rivals + 1)  # 1 = uma mao comum
+        relative = chance * (len(rivals) + 1)  # 1 = uma mao comum
         config = self.config
         return {
             "seat": HUMAN,
@@ -286,10 +364,6 @@ class Table:
             else "STRONG" if relative >= config.strong_from else "OK",
         }
 
-    @staticmethod
-    def _rivals(hand: Hand) -> int:
-        return sum(not p.folded for p in hand.players) - 1
-
 
 def raise_options(options: Options, pot: int) -> list[dict]:
     """HALF POT, POT e ALL IN, so os que a regra permite.
@@ -298,6 +372,8 @@ def raise_options(options: Options, pot: int) -> list[dict]:
     """
     if not options.max_raise:
         return []
+    if options.limited:  # BET LIMIT: um botao so, com o maximo que a regra deixa
+        return [{"label": "HALF POT", "amount": options.max_raise}]
     after_call = pot + options.to_call
     found = []
     for label, extra in (("HALF POT", after_call // 2), ("POT", after_call)):

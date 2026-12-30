@@ -54,6 +54,7 @@ class Options:
     to_call: int    # 0 = pode dar check
     min_raise: int  # 0 = nao pode aumentar
     max_raise: int
+    limited: bool = False  # BET_LID: o maximo e metade do pote, e nao o stack
 
 
 @dataclass(frozen=True)
@@ -81,12 +82,17 @@ class Hand:
         self.button = button
         self.blinds = blinds
         self.rules = rules  # pode mudar entre as rodadas de apostas
+        self.open_seats: set[int] = set()   # OPEN_HAND: joga com as cartas viradas para todos
+        self.limited_seat: int | None = None          # BET_LID
+        self.bounty: tuple[int, int] | None = None    # BOUNTY: (lugar, valor)
         self.street = "preflop"
         self.board: list[str] = []
         self.to_act: int | None = None
         self.over = False
         self.events: list[Event] = []  # tudo o que ja aconteceu na mao
 
+        self._tax = 0          # fichas da TABLE_TAX no pote principal
+        self._betting = False  # alguem ja jogou nesta rodada, e ela nao acabou
         self._deck = Deck(seed)
         self._emit("hand_started", hand=number, button=button, blinds=blinds, seed=seed)
 
@@ -107,11 +113,18 @@ class Hand:
     @property
     def pot(self) -> int:
         """Tudo o que foi apostado na mao, inclusive na rodada atual."""
-        return sum(p.paid for p in self.players)
+        return sum(p.paid for p in self.players) + self._tax
 
     @property
     def stacks(self) -> list[int]:
         return [p.stack for p in self.players]
+
+    def rivals_seen_by(self, seat: int) -> list[list[str | None]]:
+        """Cartas de cada adversario que continua na mao. None = carta que ele nao pode ver."""
+        return [
+            p.cards.copy() if p.seat in self.open_seats else [None] * len(p.cards)
+            for p in self._in_hand() if p.seat != seat
+        ]
 
     def options(self) -> Options:
         """Jogadas permitidas para quem esta na vez."""
@@ -127,11 +140,20 @@ class Hand:
             p.bet + p.stack > self._current_bet for p in self._in_hand() if p is not player
         )
         can_raise = player.stack > missing and reopened and has_rival
+
+        min_raise = min(missing + self._raise_size, player.stack)
+        max_raise = player.stack
+        limited = player.seat == self.limited_seat
+        if limited:
+            # O limite vale so para o que passa do call. Pagar um all-in continua podendo
+            max_raise = min(max_raise, missing + self.pot // 2)
+            can_raise = can_raise and min_raise <= max_raise
         return Options(
             seat=player.seat,
             to_call=min(missing, player.stack),
-            min_raise=min(missing + self._raise_size, player.stack) if can_raise else 0,
-            max_raise=player.stack if can_raise else 0,
+            min_raise=min_raise if can_raise else 0,
+            max_raise=max_raise if can_raise else 0,
+            limited=limited,
         )
 
     def pots(self) -> list[Pot]:
@@ -140,10 +162,11 @@ class Hand:
         Cada jogador so disputa ate o valor que colocou. Com 100, 500 e 500:
         300 para os tres e 800 so para os dois que colocaram 500.
         """
-        pots, floor = [], 0
+        pots, floor, tax = [], 0, self._tax
         for level in sorted({p.paid for p in self._in_hand()}):
             # Quem desistiu nao disputa, mas o que ele apostou fica no pote
-            amount = sum(min(p.paid, level) - min(p.paid, floor) for p in self.players)
+            amount = sum(min(p.paid, level) - min(p.paid, floor) for p in self.players) + tax
+            tax = 0  # a TABLE_TAX entra inteira no primeiro pote, que todos disputam
             contenders = tuple(p.seat for p in self._in_hand() if p.paid >= level)
             if amount:
                 pots.append(Pot(amount, contenders))
@@ -184,7 +207,7 @@ class Hand:
         if paid and paid == player.stack:
             kind = "all_in"
         self._pay(player, paid)
-        player.acted = True
+        player.acted = self._betting = True
         if player.bet > self._current_bet:
             # So um aumento completo muda o tamanho minimo do proximo
             self._raise_size = max(self._raise_size, player.bet - self._current_bet)
@@ -211,6 +234,45 @@ class Hand:
         self._current_bet, self._raise_size = 0, self.blinds[1]
         self._emit("street", name=self.street, board=self.board.copy())
         self._pass_turn(after=self.button)
+        return self.events[start:]
+
+    # ---------- O que as regras do Dealer podem fazer ----------
+    # So entre rodadas de apostas. Quem ja desistiu nao e atingido.
+
+    def open_hand(self, seat: int) -> list[Event]:
+        """OPEN_HAND: vira as cartas do jogador para todos, ate o fim da mao."""
+        def apply(player):
+            self.open_seats.add(seat)
+            self._emit_cards(player, visible=True)
+        return self._change(seat, apply)
+
+    def deal_extra(self, seat: int) -> list[Event]:
+        """THIRD_CARD: mais uma carta. A mensagem leva as 3, como a tela espera."""
+        def apply(player):
+            player.cards += self._deck.draw(1)
+            self._emit_cards(player, visible=seat in self.open_seats)
+        return self._change(seat, apply)
+
+    def charge(self, seat: int, amount: int) -> list[Event]:
+        """TABLE_TAX: tira fichas do jogador para o pote principal, ate onde ele tem."""
+        def apply(player):
+            paid = min(amount, player.stack)
+            if not paid:
+                return
+            # Nao conta como aposta: ninguem precisa pagar, e nao muda os potes paralelos
+            player.stack -= paid
+            self._tax += paid
+            self._emit("tax_paid", seat=seat, amount=paid, stack=player.stack, pot=self.pot)
+            if self.to_act is not None:  # quem ficou sem fichas perde a vez
+                self._pass_turn(after=self.to_act - 1)
+        return self._change(seat, apply)
+
+    def _change(self, seat: int, apply) -> list[Event]:
+        if self.over or self._betting:
+            raise IllegalAction("regra so entra entre rodadas de apostas")
+        start = len(self.events)
+        if not self.players[seat].folded:
+            apply(self.players[seat])
         return self.events[start:]
 
     # ---------- Por dentro ----------
@@ -244,6 +306,7 @@ class Hand:
                 if self._must_act(player):
                     self.to_act = player.seat
                     return
+        self._betting = False
         self._return_uncalled()
         if len(self._in_hand()) == 1:
             self._award(show=False)
@@ -274,17 +337,17 @@ class Hand:
     def _award(self, show: bool) -> None:
         won: dict[int, int] = {}  # o ganhador do pote principal entra primeiro
         hand_name = None
+        hunters: list[int] = []  # quem ganhou o primeiro pote que o alvo da BOUNTY perdeu
         for pot in self.pots():
             best = list(pot.contenders)
             if show:
                 hands = {s: self.players[s].cards + self.board for s in pot.contenders}
                 best = winners(hands, self.rules)
                 hand_name = hand_name or evaluate(hands[best[0]], self.rules).name
-            share, left_over = divmod(pot.amount, len(best))
-            # Ficha que nao da para dividir vai para quem esta mais perto da esquerda do botao
-            order = [p.seat for p in self._from_button() if p.seat in best]
-            for i, seat in enumerate(order):
-                won[seat] = won.get(seat, 0) + share + (i < left_over)
+                if self.bounty and self.bounty[0] in pot.contenders and self.bounty[0] not in best:
+                    hunters = hunters or best
+            for seat, amount in self._split(pot.amount, best).items():
+                won[seat] = won.get(seat, 0) + amount
         for seat, amount in won.items():
             self.players[seat].stack += amount
         self.over = True
@@ -293,3 +356,21 @@ class Hand:
             winners=[{"seat": s, "amount": a} for s, a in won.items()],
             hand_name=hand_name,
         )
+        if hunters:
+            self._pay_bounty(hunters)
+
+    def _pay_bounty(self, hunters: list[int]) -> None:
+        seat, price = self.bounty
+        target = self.players[seat]
+        amount = min(price, target.stack)
+        if amount:
+            target.stack -= amount
+            for hunter, part in self._split(amount, hunters).items():
+                self.players[hunter].stack += part
+            self._emit("bounty_paid", seat=seat, amount=amount, stacks=self.stacks)
+
+    def _split(self, amount: int, seats: list[int]) -> dict[int, int]:
+        """Divide em partes iguais. A ficha que sobra vai para quem esta a esquerda do botao."""
+        share, left_over = divmod(amount, len(seats))
+        order = [p.seat for p in self._from_button() if p.seat in seats]
+        return {seat: share + (i < left_over) for i, seat in enumerate(order)}

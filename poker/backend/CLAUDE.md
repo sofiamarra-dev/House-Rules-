@@ -149,13 +149,18 @@ Uma parte por vez, com pytest, nesta ordem:
 2. **Pronta (30/12).** `engine/hand.py`: blinds, rodadas de aposta, all-in, potes paralelos e showdown. O motor **não espera a pessoa**: ele guarda o estado, diz de quem é a vez e continua quando a jogada chega.
    - Uso: `act()` na vez de alguém, `advance()` quando a rodada de apostas acaba. A pausa entre os dois é onde a regra do Dealer entra.
    - Os eventos já saem no formato do contrato, com carta de NPC em `null`. A exceção é `bet_returned` (a parte da aposta que ninguém pagou): o servidor a soma ao prêmio, ou a envia em um `table_snapshot` se quem recebe perdeu a mão.
-3. **Escrita em 30/12, aguarda a revisão do Yohas.** `server/`: WebSocket em `ws://localhost:8000/ws`, com as mensagens de `poker/contract/mensagens.py`. A pessoa tem 15 s; se acabar, check, ou fold se houver aposta a pagar.
+3. **Pronta (30/12).** `server/`: WebSocket em `ws://localhost:8000/ws`, com as mensagens de `poker/contract/mensagens.py`. A pessoa tem 15 s; se acabar, check, ou fold se houver aposta a pagar.
    - `server/table.py` conduz a partida e não conhece WebSocket; `server/app.py` só liga as telas; tempos e valores em `server/config.py`.
    - `npc/equity.py` estima a chance de ganhar por sorteio. `npc/simple.py` é provisório e igual para os três.
    - Cada partida começa em mão 1, 11, 21..., porque o front calcula `HAND 7/10` pelo número.
    - Jogada recusada: o back envia `turn_started` de novo, com o tempo que falta.
-   - Ainda não são enviados: `match_ended`, `audience_changed`, `menu_state`, `dealer_status`, `metrics` e as regras. `start_game` e `show_cards` são ignorados: a partida começa quando uma tela conecta.
-4. Os 8 efeitos em jogo e o conferidor de regras; depois, as personalidades dos NPCs.
+   - Ainda não são enviados: `match_ended`, `audience_changed`, `menu_state` e `metrics`. `start_game` e `show_cards` são ignorados: a partida começa quando uma tela conecta.
+4. **Escrita em 30/12, aguarda a revisão do Yohas.** Os 8 efeitos em jogo e o conferidor.
+   - `rules/book.py`: `catalog()` lista o que o Dealer pode escolher agora, `propose()` confere e anuncia, `fire()` aplica no gatilho, `end_hand()` gasta a duração. Depois de começar, a regra vale nas mãos seguintes desde o início. Se a mão acaba antes do gatilho, a regra espera.
+   - `rules/history.py`: mede os 6 sinais e diz quem é o líder, quem mais desistiu etc., só com o que a mesa viu. Blefe revelado: apostou depois do flop, foi ao showdown, perdeu, e as cartas dele não somaram nada à mesa.
+   - `dealer/random_dealer.py` sorteia as regras. É só para teste e para a comparação "tire a IA". O Dealer de verdade precisa ter o mesmo `choose()`.
+   - Escolhas que seguem o SDD: DEAD_SUIT só até o flop; no máximo 1 regra seguida contra a pessoa (EXTRA CARD ajuda, então não conta).
+5. As personalidades dos NPCs, no lugar de `npc/simple.py`. Depois, a IA: plateia e Dealer.
 
 ## Comandos
 
@@ -164,11 +169,12 @@ pip install fastapi "uvicorn[standard]" pydantic pytest pokerkit ruff
 
 cd poker/backend             # testes do motor
 python -m pytest
-python -m ruff check engine npc tests
+python -m ruff check engine npc rules dealer tests
 
 cd poker/backend             # jogo de verdade: http://localhost:5173/?mode=live
 python -m uvicorn server.app:app --port 8000
 # para o computador jogar pela pessoa, antes disso: $env:HOUSE_AUTOPLAY="1" (PowerShell)
+# para ver regras sorteadas, sem IA: $env:HOUSE_RANDOM_RULES="1"
 
 cd poker/contract            # recria e confere as gravações
 python gerar_exemplos.py

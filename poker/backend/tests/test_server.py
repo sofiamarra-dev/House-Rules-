@@ -6,7 +6,9 @@ import pytest
 from fastapi.testclient import TestClient
 from mensagens import server_message
 
+from dealer.random_dealer import RandomDealer
 from engine.hand import Options
+from rules.book import Evidence, Proposal
 from server.app import create_app
 from server.config import Config
 from server.table import Table, raise_options
@@ -42,9 +44,9 @@ def click(table, kind, amount=0, seat=0):
     ))
 
 
-def play_match(seed, config=AUTO):
+def play_match(seed, config=AUTO, dealer=None):
     async def go():
-        table = Table(config, seed)
+        table = Table(config, seed, dealer)
         screen = asyncio.Queue()
         table._screens.add(screen)
         await table.play_match()
@@ -73,15 +75,17 @@ def test_mesma_semente_da_as_mesmas_mensagens():
     assert content(3) != content(4)
 
 
+@pytest.mark.parametrize("rules", [False, True], ids=["sem_regras", "com_regras"])
 @pytest.mark.parametrize("seed", range(6))
-def test_a_tela_chega_as_mesmas_fichas(seed):
+def test_a_tela_chega_as_mesmas_fichas(seed, rules):
     """Refaz a conta do front (table-state.ts) so com as mensagens."""
+    dealer = RandomDealer(seed, think=0) if rules else None
     stacks, between_hands = None, False
-    for m in play_match(seed)[1]:
+    for m in play_match(seed, dealer=dealer)[1]:
         p = m["payload"]
         if m["type"] == "table_snapshot":
             sent = [s["stack"] for s in p["seats"]]
-            if stacks and between_hands:
+            if stacks and between_hands and not rules:  # WANTED muda as fichas aqui
                 assert all(new == old or old == 0 for new, old in zip(sent, stacks, strict=True))
             stacks, between_hands = sent, True
         elif m["type"] == "hand_started":
@@ -244,6 +248,72 @@ def test_opcoes_de_aumento():
     ]
     assert raise_options(Options(0, 20, 35, 35), 30) == [{"label": "ALL IN", "amount": 35}]
     assert raise_options(Options(0, 20, 0, 0), 30) == []
+    # BET LIMIT: so metade do pote, sem ALL IN
+    assert raise_options(Options(0, 20, 40, 35, limited=True), 30) == [
+        {"label": "HALF POT", "amount": 35},
+    ]
+
+
+# ---------- Regras ao vivo ----------
+
+@pytest.mark.parametrize("seed", range(8))
+def test_partida_com_regras_sorteadas(seed):
+    _, messages = play_match(seed, dealer=RandomDealer(seed, think=0))
+    announced, live, active = {}, set(), set()
+    hand = 0
+    for m in messages:
+        p = m["payload"]
+        if m["type"] == "hand_started":
+            hand = p["hand"]
+        elif m["type"] == "rule_announced":
+            assert hand >= 1  # a primeira mao e de aquecimento
+            announced[p["rule_id"]] = p
+            live.add(p["rule_id"])
+            assert len(live) <= 2
+            effects = [announced[r]["effect"] for r in live]
+            assert len(set(effects)) == len(effects)
+            assert not {"UPSIDE_DOWN", "SMALL_IS_BIG"} <= set(effects)
+        elif m["type"] == "rule_active":
+            active.add(p["rule_id"])
+            assert active <= live
+        elif m["type"] == "rule_expired":
+            live.discard(p["rule_id"])
+            active.discard(p["rule_id"])
+    assert announced
+    assert not live  # nada sobra para a proxima partida
+
+
+class FixedDealer:
+    def __init__(self, **changes):
+        self.proposal = Proposal(**{
+            "effect": "DEAD_SUIT", "trigger": "NEXT_HAND", "target": "ALL", "duration": 1,
+            "intent": "RAISE_STAKES", "evidence": Evidence("BIG_POT", 50), **changes})
+
+    async def choose(self, catalog, signals, stacks):
+        return self.proposal
+
+
+def test_regra_proibida_vira_invalid_e_o_jogo_segue():
+    dealer = FixedDealer(trigger="ON_SHOWDOWN")
+    _, messages = play_match(1, replace(AUTO, hands_per_match=3), dealer)
+    assert not of(messages, "rule_announced")
+    assert [p["status"] for p in of(messages, "dealer_status")] == ["thinking", "invalid"] * 2
+    assert len(of(messages, "hand_started")) == 3
+
+
+def test_quem_conecta_no_meio_sabe_da_regra_que_espera():
+    async def go():
+        table = Table(FAST, 1)
+        table.rules.propose(FixedDealer(trigger="ON_FLOP").proposal, {})
+        game = asyncio.create_task(table.play_hand())
+        first = asyncio.Queue()
+        table._screens.add(first)
+        await next_turn(first)
+        types = [m["type"] for m in drain(table.subscribe())]
+        game.cancel()
+        table.close()
+        return types
+    assert asyncio.run(go())[:3] == ["table_snapshot", "rule_announced", "hand_started"]
 
 
 # ---------- WebSocket e gravacao ----------

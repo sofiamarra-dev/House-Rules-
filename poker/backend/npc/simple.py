@@ -13,14 +13,14 @@ def choose(
     cards: Sequence[str],
     board: Sequence[str],
     pot: int,
-    rivals: int,
+    rivals: Sequence[Sequence[str | None]],
     rng: random.Random,
     rules: EvalRules = NO_RULES,
     samples: int = 500,
 ) -> tuple[str, int]:
-    """Devolve a jogada no formato do motor. Nao recebe as cartas dos outros."""
+    """Devolve a jogada no formato do motor. `rivals` so tem o que ele pode ver."""
     chance = equity(cards, board, rivals, rng, rules, samples)
-    fair = 1 / (rivals + 1)  # a chance de cada um se todas as maos fossem iguais
+    fair = 1 / (len(rivals) + 1)  # a chance de cada um se todas as maos fossem iguais
 
     bluff = rng.random() < 0.05
     if options.max_raise and (bluff or (chance > 1.4 * fair and rng.random() < 0.5)):

@@ -4,24 +4,27 @@ Rode em poker/backend:  python -m uvicorn server.app:app --port 8000
 Tela:                   http://localhost:5173/?mode=live
 
 Com HOUSE_AUTOPLAY=1, o computador joga pela pessoa. Serve para ver a mesa andar enquanto a
-tela ainda nao tem botoes.
+tela ainda nao tem botoes. Com HOUSE_RANDOM_RULES=1, um sorteio faz o papel do Dealer, so
+para testar as regras.
 """
 
 import asyncio
 import os
+import random
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
+from dealer.random_dealer import RandomDealer
 from server.config import Config
 from server.contract import ROOT
-from server.table import Table
+from server.table import Dealer, Table
 
 
-def create_app(config: Config) -> FastAPI:
+def create_app(config: Config, dealer: Dealer | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        app.state.table = Table(config)
+        app.state.table = Table(config, dealer=dealer)
         yield
         app.state.table.close()
 
@@ -50,7 +53,11 @@ def create_app(config: Config) -> FastAPI:
     return app
 
 
-app = create_app(Config(
-    autoplay=os.environ.get("HOUSE_AUTOPLAY") == "1",
-    recordings=ROOT / "replays" / "live",
-))
+app = create_app(
+    Config(
+        autoplay=os.environ.get("HOUSE_AUTOPLAY") == "1",
+        recordings=ROOT / "replays" / "live",
+    ),
+    dealer=RandomDealer(random.randrange(2**31))
+    if os.environ.get("HOUSE_RANDOM_RULES") == "1" else None,
+)

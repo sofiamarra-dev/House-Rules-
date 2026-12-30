@@ -11,6 +11,7 @@ class Config:
     stack: int = 2000
     blinds: tuple[int, int] = (10, 20)
     hands_per_match: int = 10
+    warmup_hands: int = 1       # maos sem regra no comeco
 
     # Vez da pessoa
     turn_time: float = 15
@@ -35,6 +36,12 @@ class Config:
     before_award: float = 0.9
     after_award: float = 2.6
     after_match: float = 4
+    after_tax: float = 2        # as fichas saem da pilha para o pote
+    after_bounty: float = 0.9
+    after_rule_active: float = 0.5
+    after_rule_expired: float = 0.3
+    after_rule_announced: float = 5.3  # a roleta para, a carta cai e vai para o canto
+    after_pass: float = 1.2
 
     samples: int = 500  # finais sorteados para estimar a chance de ganhar
 

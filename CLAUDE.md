@@ -34,7 +34,7 @@ No repositório:
 
 ```
 poker/contract/   schemas e gravações de exemplo
-poker/backend/    engine/ npc/ server/ playground/ tests/   (faltam rules/ dealer/)
+poker/backend/    engine/ npc/ rules/ dealer/ server/ playground/ tests/
 poker/web/        scene/ ui/ fx/ replay/ assets/
 poker/replays/    gravações                             (ainda não existe)
 ```
@@ -53,8 +53,8 @@ Uma pessoa joga no navegador contra 3 NPCs, com fichas fictícias, num telão. O
 ## Estado em 30/12
 
 - **Front:** em `poker/web/`, toca a gravação provisória `poker/contract/example-front.jsonl`. O que está pronto, o que falta e as dúvidas do formato estão em `FRONT.md`; atualize-o quando o front mudar.
-- **Pronto no backend:** motor da mão, servidor ao vivo com NPCs provisórios, baralho e avaliador, contrato de mensagens, gravações de exemplo, playground do Dealer e tocador de gravação. O front tocou as gravações 1 e 2 ao vivo pelo tocador, em navegador de teste.
-- **Não iniciado:** efeitos em jogo, personalidades dos NPCs, audiência pela IA e Dealer.
+- **Pronto no backend:** motor da mão, os 8 efeitos com o conferidor, servidor ao vivo com NPCs provisórios, baralho e avaliador, contrato de mensagens, gravações de exemplo, playground do Dealer e tocador de gravação. O front tocou as gravações 1 e 2 ao vivo pelo tocador, em navegador de teste.
+- **Não iniciado:** personalidades dos NPCs, audiência pela IA e Dealer.
 - O protótipo 2D antigo (HAND SWAP e afins) saiu do repositório: não o recrie nem use como referência.
 
 ## Propostas do backend para o front (28/12)
@@ -108,7 +108,7 @@ Sofia: design, mesa, animação e replay (`poker/web/`). Yohas: motor, regras, N
 |---|---|---|---|---|
 | `OPEN_HAND` | PLAYS OPEN | Cartas do alvo viradas para todos; NPCs usam a informação | um jogador | todos menos showdown |
 | `THIRD_CARD` | EXTRA CARD | 3ª carta; melhores 5 de 8 | um jogador | `NEXT_HAND`, `ON_FLOP` |
-| `DEAD_SUIT` | DEAD SUIT | Um naipe é ignorado por inteiro; com menos de 5 cartas vivas, avalia o que sobrar | `ALL` | todos |
+| `DEAD_SUIT` | DEAD SUIT | Um naipe é ignorado por inteiro; com menos de 5 cartas vivas, avalia o que sobrar | `ALL` | `NEXT_HAND`, `ON_FLOP` (SDD) |
 | `UPSIDE_DOWN` | LOWEST WINS | Cada um monta a melhor mão normal; a menor vence, em cada pote | `ALL` | `NEXT_HAND`, `ON_FLOP` |
 | `SMALL_IS_BIG` | PAIRS BEAT FLUSHES | Par e dois pares acima de flush | `ALL` | `NEXT_HAND`, `ON_FLOP` |
 | `BET_LID` | BET LIMIT | Bet, ou valor acima do call no raise, até metade do pote; se o aumento mínimo passar disso, não aumenta | um jogador | todos menos showdown |

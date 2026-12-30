@@ -9,7 +9,7 @@ from npc.equity import equity
 
 
 def chance(cards, board="", rivals=1, rules=None, samples=2000):
-    return equity(cards.split(), board.split(), rivals, random.Random(1),
+    return equity(cards.split(), board.split(), [[None, None]] * rivals, random.Random(1),
                   rules or EvalRules(), samples)
 
 
@@ -32,6 +32,19 @@ def test_regra_ativa_muda_a_chance():
     assert chance("As Ah", rules=EvalRules(upside_down=True)) < 0.25
 
 
+def test_carta_aberta_muda_a_chance():
+    def against(rival):
+        return equity(["Ks", "Kh"], [], [rival], random.Random(1))
+    assert against(["As", "Ah"]) < 0.25
+    assert against([None, None]) > 0.75
+
+
+def test_adversario_com_3_cartas_e_mais_forte():
+    def against(rival):
+        return equity(["Ks", "Qh"], [], [rival], random.Random(1), samples=3000)
+    assert against([None] * 3) < against([None] * 2)
+
+
 def test_npc_simples_joga_uma_partida_sem_jogada_proibida():
     rng, kinds = random.Random(5), set()
     for seed in range(60):
@@ -41,8 +54,8 @@ def test_npc_simples_joga_uma_partida_sem_jogada_proibida():
                 hand.advance()
                 continue
             player = hand.players[hand.to_act]
-            rivals = sum(not p.folded for p in hand.players) - 1
             hand.act(player.seat, *simple.choose(
-                hand.options(), player.cards, hand.board, hand.pot, rivals, rng, samples=40))
+                hand.options(), player.cards, hand.board, hand.pot,
+                hand.rivals_seen_by(player.seat), rng, samples=40))
         kinds |= {p["kind"] for t, p in hand.events if t == "action"}
     assert kinds == {"fold", "check", "call", "bet", "raise", "all_in"}

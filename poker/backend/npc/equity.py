@@ -14,23 +14,29 @@ from engine.evaluator import NO_RULES, EvalRules, evaluate
 def equity(
     cards: Sequence[str],
     board: Sequence[str],
-    rivals: int,
+    rivals: Sequence[Sequence[str | None]],
     rng: random.Random,
     rules: EvalRules = NO_RULES,
     samples: int = 500,
 ) -> float:
-    """De 0 a 1. So recebe as cartas do proprio jogador e as da mesa."""
-    known = {*cards, *board}
+    """De 0 a 1.
+
+    `rivals` traz as cartas de cada adversario como o jogador as ve: [None, None] se estao
+    viradas, os valores se uma regra abriu, 3 cartas se ele recebeu EXTRA CARD.
+    """
+    known = {*cards, *board, *(c for rival in rivals for c in rival if c)}
     unseen = [card for card in ALL_CARDS if card not in known]
     missing = 5 - len(board)
+    hidden = sum(card is None for rival in rivals for card in rival)
     total = 0.0
     for _ in range(samples):
-        drawn = rng.sample(unseen, missing + 2 * rivals)
+        drawn = rng.sample(unseen, missing + hidden)
         full = [*board, *drawn[:missing]]
         mine = evaluate([*cards, *full], rules).score
+        guess = iter(drawn[missing:])
         others = [
-            evaluate([*drawn[i:i + 2], *full], rules).score
-            for i in range(missing, len(drawn), 2)
+            evaluate([*(card or next(guess) for card in rival), *full], rules).score
+            for rival in rivals
         ]
         best = max(others)
         if mine > best:
