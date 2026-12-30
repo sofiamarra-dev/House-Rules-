@@ -116,6 +116,11 @@ class Hand:
         return sum(p.paid for p in self.players) + self._tax
 
     @property
+    def acting_order(self) -> list[int]:
+        """Quem continua na mao, na ordem em que joga depois do flop."""
+        return [p.seat for p in self._from_button() if not p.folded]
+
+    @property
     def stacks(self) -> list[int]:
         return [p.stack for p in self.players]
 

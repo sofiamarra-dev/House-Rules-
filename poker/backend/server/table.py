@@ -18,8 +18,10 @@ from pydantic import ValidationError
 
 from engine.evaluator import evaluate
 from engine.hand import HUMAN, Event, Hand, IllegalAction, Options
-from npc import simple
+from npc.brain import choose, look
 from npc.equity import equity
+from npc.personality import PERSONALITIES
+from npc.reads import Reads
 from rules.book import MAX_RULES, Evidence, InvalidRule, Proposal, RuleBook
 from rules.history import History
 from server.config import Config
@@ -50,6 +52,7 @@ class Table:
         self.dealer = dealer
         self.rules = RuleBook(self.seed + 2, config.blinds[1])
         self.history = History(config.blinds[1])
+        self.reads = Reads()  # o que os NPCs notaram de cada jogador nesta partida
 
         # Um sorteio para as cartas e outro para os NPCs: assim, a mesma semente da as
         # mesmas cartas mesmo que alguem jogue diferente
@@ -159,6 +162,7 @@ class Table:
         self.stacks = [self.config.stack] * len(self.stacks)
         self.rules = RuleBook(self._deal_rng.randrange(2**31), self.config.blinds[1])
         self.history = History(self.config.blinds[1])
+        self.reads = Reads()
         for played in range(1, size + 1):
             await self.play_hand()
             if played == size or not self.stacks[HUMAN]:
@@ -203,6 +207,7 @@ class Table:
                 await self._show(await self._npc_turn(hand))
         assert self.stacks == hand.stacks, "a tela e o motor discordam das fichas"
         self.history.record(hand)
+        self.reads.record(hand)
         await self._show(self.rules.end_hand())
 
     async def _ask_dealer(self) -> None:
@@ -301,10 +306,11 @@ class Table:
 
     def _choose(self, hand: Hand) -> tuple[str, int]:
         """Jogada do computador. Ele so recebe as cartas dele e as que uma regra abriu."""
-        player = hand.players[hand.to_act]
-        return simple.choose(
-            hand.options(), player.cards, hand.board, hand.pot,
-            hand.rivals_seen_by(player.seat), self._npc_rng, hand.rules, self.config.samples,
+        name = self.config.names[hand.to_act]
+        if hand.to_act == HUMAN:
+            name = self.config.autoplay_as
+        return choose(
+            look(hand, self.reads), PERSONALITIES[name], self._npc_rng, self.config.samples
         )
 
     async def _npc_turn(self, hand: Hand) -> list[Event]:

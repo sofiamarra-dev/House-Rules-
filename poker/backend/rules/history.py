@@ -4,7 +4,8 @@ So usa o que qualquer pessoa na mesa viu. Nenhuma carta escondida entra aqui.
 """
 
 from collections import Counter, deque
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
 
 from engine.evaluator import evaluate
 from engine.hand import SEATS, Hand
@@ -18,6 +19,14 @@ FOLDS = 3
 BIG_POT_BLINDS = 40
 SHORT_BLINDS = 20
 NO_SHOWDOWN_HANDS = 3
+
+
+@dataclass(frozen=True)
+class Move:
+    street: str
+    seat: int
+    kind: str      # fold, check, call ou raise (bet e all-in que sobe contam como raise)
+    facing: bool   # havia aposta a pagar
 
 
 class History:
@@ -37,35 +46,13 @@ class History:
         for seat in range(SEATS):
             self._fold_streak[seat] = self._fold_streak[seat] + 1 if seat in folded else 0
 
-        bet_after_flop, street = set(), "preflop"
-        for type_, payload in hand.events:
-            if type_ == "hand_started":
-                small, big = payload["blinds"]
-                button, bet_to = payload["button"], big
-                paid = Counter({(button + 1) % SEATS: small, (button + 2) % SEATS: big})
-            elif type_ == "street":
-                street, bet_to, paid = payload["name"], 0, Counter()
-            elif type_ == "action":
-                seat = payload["seat"]
-                paid[seat] += payload["amount"]
-                # All-in tambem serve para pagar: so e agressao se subiu a aposta
-                raised = payload["kind"] in ("bet", "raise") or (
-                    payload["kind"] == "all_in" and paid[seat] > bet_to
-                )
-                if raised:
-                    bet_to = max(bet_to, paid[seat])
-                    self._last_aggressor = seat
-                    if street != "preflop":
-                        bet_after_flop.add(seat)
-            elif type_ == "pot_awarded":
-                winners = {w["seat"] for w in payload["winners"]}
-                self._last_pot = sum(w["amount"] for w in payload["winners"])
-                showdown = payload["hand_name"] is not None
-        self._quiet_hands = 0 if showdown else self._quiet_hands + 1
-        self._bluffed.append({
-            seat for seat in bet_after_flop - folded - winners
-            if showdown and _had_nothing(hand, seat)
-        })
+        for move in moves(hand):
+            if move.kind == "raise":
+                self._last_aggressor = move.seat
+        award = next(p for t, p in hand.events if t == "pot_awarded")
+        self._last_pot = sum(w["amount"] for w in award["winners"])
+        self._quiet_hands = 0 if award["hand_name"] else self._quiet_hands + 1
+        self._bluffed.append(caught_bluffing(hand))
 
     def targets(self, stacks: Sequence[int]) -> dict[str, int]:
         """Quem tem cada papel agora. No empate, o menor lugar."""
@@ -98,6 +85,41 @@ class History:
             ("NO_SHOWDOWN", self._quiet_hands, self._quiet_hands >= NO_SHOWDOWN_HANDS),
         ]
         return [Evidence(name, value) for name, value, fired in checks if fired]
+
+
+def moves(hand: Hand) -> Iterator[Move]:
+    """As jogadas da mao, ja classificadas."""
+    street = "preflop"
+    for type_, payload in hand.events:
+        if type_ == "hand_started":
+            small, big = payload["blinds"]
+            button, bet_to = payload["button"], big
+            paid = Counter({(button + 1) % SEATS: small, (button + 2) % SEATS: big})
+        elif type_ == "street":
+            street, bet_to, paid = payload["name"], 0, Counter()
+        elif type_ == "action":
+            seat, kind = payload["seat"], payload["kind"]
+            facing = bet_to > paid[seat]
+            paid[seat] += payload["amount"]
+            if kind == "bet" or (kind == "all_in" and paid[seat] > bet_to):
+                kind = "raise"
+            elif kind == "all_in":  # all-in tambem serve so para pagar
+                kind = "call"
+            bet_to = max(bet_to, paid[seat])
+            yield Move(street, seat, kind, facing)
+
+
+def caught_bluffing(hand: Hand) -> set[int]:
+    """Quem apostou depois do flop, perdeu no showdown e nao tinha nada."""
+    award = next(p for t, p in hand.events if t == "pot_awarded")
+    if not award["hand_name"]:
+        return set()
+    winners = {w["seat"] for w in award["winners"]}
+    bet = {m.seat for m in moves(hand) if m.kind == "raise" and m.street != "preflop"}
+    return {
+        seat for seat in bet - winners
+        if not hand.players[seat].folded and _had_nothing(hand, seat)
+    }
 
 
 def _had_nothing(hand: Hand, seat: int) -> bool:

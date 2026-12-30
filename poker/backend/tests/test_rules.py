@@ -5,7 +5,8 @@ import random
 import pytest
 
 from engine.hand import Hand, IllegalAction, Pot
-from npc import simple
+from npc.brain import choose, look
+from npc.personality import PERSONALITIES
 from rules.book import DURATIONS, EFFECTS, TRIGGERS, Evidence, InvalidRule, Proposal, RuleBook
 from rules.history import History
 
@@ -405,9 +406,7 @@ def test_fichas_fecham_com_qualquer_combinacao_de_regras(group):
                 if not hand.over and hand.street != "river":
                     book.fire(f"ON_{hand.street.upper()}", hand)
             else:
-                player = hand.players[hand.to_act]
-                hand.act(player.seat, *simple.choose(
-                    hand.options(), player.cards, hand.board, hand.pot,
-                    hand.rivals_seen_by(player.seat), rng, hand.rules, samples=4))
+                who = rng.choice(list(PERSONALITIES.values()))
+                hand.act(hand.to_act, *choose(look(hand), who, rng, samples=4))
             check()
     assert seen == set(EFFECTS)

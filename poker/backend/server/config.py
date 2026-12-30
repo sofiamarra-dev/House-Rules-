@@ -17,6 +17,7 @@ class Config:
     turn_time: float = 15
     autoplay: bool = False      # o computador joga pela pessoa, enquanto a tela nao tem botoes
     autoplay_think: float = 4
+    autoplay_as: str = "Iris"
 
     # Ritmo pedido pela Sofia: o NPC pensa, joga, e a mesa respira
     think: dict[str, float] = field(default_factory=lambda: {
